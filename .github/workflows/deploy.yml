@@ -1,0 +1,52 @@
+# Đăng wiki lên GitHub Pages: mỗi lần push lên main, mỗi ngày một lần, hoặc bấm tay trong tab Actions.
+# Trước khi đăng sẽ tải dữ liệu mới nhất; nếu nguồn lỗi thì dùng dữ liệu đang có trong repo.
+name: Đăng wiki
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 22 * * *' # 5 giờ sáng giờ Việt Nam
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Tải dữ liệu mới nhất
+        run: npm run update
+        continue-on-error: true
+        timeout-minutes: 20
+      - name: Đóng gói
+        run: npm run build && cp dist/index.html dist/404.html # 404.html giúp mở thẳng link /tuong/... không bị lỗi
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
