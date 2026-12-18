@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { flightText, parseChampionList, parseItems, parseSkills, parseSpells } from '../scripts/lib/opgg.mjs';
+import { activeAugmentIds, isCurrent } from '../scripts/lib/pool.mjs';
+import { parseBuildPath } from '../scripts/lib/metabot.mjs';
+import { plain, richText } from '../scripts/lib/text.mjs';
+import { itemStyles } from '../scripts/lib/styles.mjs';
+
+const wrap = (...parts) => parts.map((p) => `<script>self.__next_f.push([1,${JSON.stringify(p)}])</script>`).join('');
+
+test('ghép dữ liệu bị chia giữa nhiều đoạn script', () => {
+  const html = wrap('{"champions":[{"key":"jhin","id":202,"na', 'me":"Jhin ]\\" x","tier":3,"rank":9}]}');
+  assert.deepEqual(parseChampionList(flightText(html)), [{ key: 'jhin', id: 202, name: 'Jhin ]" x', tier: 3, rank: 9 }]);
+});
+
+test('báo lỗi khi trang không có dữ liệu', () => {
+  assert.throws(() => flightText('<html></html>'), /không chứa dữ liệu/);
+});
+
+test('phân biệt giày với trang bị thường', () => {
+  const row = (id, meta) => JSON.stringify({ data: [{ ids: [id], pick_rate: 75, play: 18, win_rate: 38.888, [meta]: {} }] });
+  const r = parseItems(row(3009, 'metaItem') + row(6676, 'metaItem') + row(1001, 'metaStarterItems'), (id) => id === 3009);
+  assert.deepEqual(r.boots, [{ ids: [3009], play: 18, pick: 75, win: 38.89 }]);
+  assert.equal(r.items[0].ids[0], 6676);
+  assert.equal(r.starters[0].ids[0], 1001);
+});
+
+test('kỹ năng được đổi sang phần trăm, bỏ tham chiếu không đọc được', () => {
+  const t = '"skill_masteries":[{"ids":["Q","W","E"],"play":3,"pick_rate":0.5,"win_rate":1,"builds":[{"order":["Q"],"play":2,"pick_rate":0.25,"win_rate":0},{"order":"$6f:x","play":1,"pick_rate":1,"win_rate":0}]}]';
+  const [m] = parseSkills(t);
+  assert.equal(m.pick, 50);
+  assert.deepEqual(m.orders, [{ order: ['Q'], play: 2, pick: 25, win: 0 }]);
+});
+
+test('phép bổ trợ theo cặp, không lặp', () => {
+  const s = (id) => `"metaId":${id},"metaType":"spell"`;
+  assert.deepEqual(parseSpells([4, 6, 4, 21, 4, 6].map(s).join()), [[4, 6], [4, 21]]);
+});
+
+test('mô tả giữ màu, bỏ thẻ và biến chưa có giá trị', () => {
+  const r = richText('Tăng <scaleAD>40 SMCK</scaleAD>.<br><br>Hồi @X*100@ máu<script>x</script>');
+  assert.deepEqual(r[1], ['40 SMCK', 'ad']);
+  assert.ok(!plain(r).includes('<') && !plain(r).includes('@'));
+  assert.equal(plain(richText('a<br><br><b><br><rules> <br>b</rules></b> <gold>c</gold>')), 'a\n\nb c');
+  assert.deepEqual(richText(undefined), []);
+});
+
+test('hút máu màu đỏ, hồi máu màu xanh dù thẻ của Riot không phân biệt', () => {
+  assert.deepEqual(richText('Nhận <healing>10% <scaleAP>(+1% AP)</scaleAP> Hút Máu Toàn Phần</healing>.'),
+    [['Nhận ', ''], ['10% ', 'ls'], ['(+1% AP)', 'ap'], [' Hút Máu Toàn Phần', 'ls'], ['.', '']]);
+  assert.deepEqual(richText('<attention>12%</attention> Hút Máu<br>Hồi lại <healing>50 Máu</healing>, hồi máu đồng minh'),
+    [['12% Hút Máu', 'ls'], ['\n', ''], ['Hồi lại 50 Máu', 'hp'], [', ', ''], ['hồi máu', 'hp'], [' đồng minh', '']]);
+});
+
+test('lối chơi từ chỉ số trang bị', () => {
+  assert.deepEqual(itemStyles(['Damage', 'CriticalStrike'], '10 Sát Lực'), ['ad', 'crit', 'lethality']);
+});
+
+test('chỉ giữ lõi có trong bản hiện tại', () => {
+  const data = Object.fromEntries(Array.from({ length: 120 }, (_, i) => [`a${i}`, { __type: 'AugmentData', AugmentNameId: `A${i}`, AugmentPlatformId: i }]));
+  data.a1.Enabled = false;
+  data.a2.AugmentNameId = 'GoH_PentakillAug_Generic';
+  const ids = activeAugmentIds(data);
+  const keep = (id, popular = 1, key = 'x') => isCurrent({ id, popular, key }, ids);
+  assert.deepEqual([keep(0), keep(1), keep(2), keep(999), keep(3, 0)], [true, false, false, false, false]);
+  assert.equal(isCurrent({ id: 999, popular: 1, key: 'x' }, null), true);
+  assert.throws(() => activeAugmentIds({}), /chỉ có 0 lõi/);
+});
+
+test('đọc phần trang bị của MetaBot', () => {
+  const img = (id) => `<img src="/api/image?src=x%2Fimg%2Fitem%2F${id}.png&amp;w=96&amp;q=75"/>`;
+  const step = (id, win, pick, min) => `<li>${img(id)}<a>Tên</a><small>${win}%<!-- --> · <!-- -->built in ${pick}%</small>${min ? `<small>Done by ${min} min</small>` : ''}</li>`;
+  const html = `<p>winning 50.9% of 1,461 games</p><section id="mayhem-build"><ol>${step(1, '49.0', '45.8', 4)}${step(2, '50.2', '36.5', 8)}${step(3, '51.7', '62.8')}</ol>`
+    + `<h3>Situational items</h3><ol>${step(5, '53.8', '54.2', 14)}</ol><h3>Other first items</h3><ol>${step(2, '56.2', '15.0')}</ol></section>`;
+  assert.deepEqual(parseBuildPath(html, 'u'), {
+    url: 'u', win: 50.9, games: 1461, core: [1, 2], boots: { id: 3, pick: 62.8, win: 51.7 },
+    items: [{ id: 1, pick: 45.8, win: 49, minute: 4 }, { id: 2, pick: 36.5, win: 50.2, minute: 8 }, { id: 5, pick: 54.2, win: 53.8, minute: 14 }],
+  });
+  assert.equal(parseBuildPath('<html></html>', 'u'), null);
+});

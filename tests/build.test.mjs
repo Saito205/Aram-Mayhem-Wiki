@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { availableStyles, bootsOptions, buildPath, fullSkillOrder, itemTier, suggestBuild } from '../src/lib/build.js';
+
+const item = (id, name, styles, extra = {}) => [id, { id, name, styles, price: 3000, from: [], into: [], tags: [], ...extra }];
+const items = new Map([
+  item(1, 'Kiếm Một', ['crit'], { from: [10, 10] }), item(2, 'Kiếm Hai', ['crit']), item(3, 'Trượng Ba', ['ap']),
+  item(4, 'Trượng Bốn', ['ap']), item(9, 'Giày', [], { tags: ['Boots'], price: 1000 }),
+  item(10, 'Mảnh', [], { price: 400, into: [1] }), item(3036, 'Dominik', ['crit']), item(3033, 'Lời Nhắc', ['crit']),
+]);
+const one = (id, pick) => ({ ids: [id], pick, play: 5, win: 50 });
+const champ = {
+  builds: [{ ids: [10, 1, 2], pick: 20, play: 5, win: 50 }], boots: [one(9, 90)],
+  items: [one(1, 70), one(2, 60), one(3036, 50), one(3033, 40), one(3, 30), one(4, 20), one(10, 15)],
+};
+
+test('mặc định dùng build thống kê, bỏ mảnh ghép, không trùng món cùng nhóm', () => {
+  const b = suggestBuild(champ, items);
+  assert.deepEqual(b.core, [1, 9, 2]);
+  assert.deepEqual(b.rest, [3036, 3, 4]);
+  assert.equal(b.derived, false);
+});
+
+test('chọn lối chơi thì ưu tiên món đúng chỉ số', () => {
+  const b = suggestBuild(champ, items, { style: 'ap' });
+  assert.deepEqual(b.core, [3, 9, 4]);
+  assert.equal(b.derived, true);
+});
+
+test('lõi nhắc tên món nào thì món đó lên đầu', () => {
+  const augment = { name: 'Nâng Cấp Trượng Bốn', desc: [], styles: [] };
+  assert.equal(suggestBuild(champ, items, { augment }).core[0], 4);
+});
+
+test('không vỡ khi tướng chưa có dữ liệu', () => {
+  const b = suggestBuild({ builds: [], boots: [], items: [] }, items);
+  assert.deepEqual([b.core, b.rest, b.order], [[], [], []]);
+});
+
+test('lối chơi chỉ hiện khi đủ món', () => {
+  assert.deepEqual(availableStyles(champ, items).map((s) => s.id), ['crit', 'ap']);
+});
+
+test('thứ tự mua liệt kê mảnh trước món hoàn chỉnh', () => {
+  assert.deepEqual(buildPath([1], items).map((s) => s.id), [10, 10, 1]);
+});
+
+test('nối thứ tự kỹ năng tới cấp 18', () => {
+  const o = [...'QWEQQRQWQWRWWEE'];
+  assert.equal(fullSkillOrder(o, ['Q', 'W', 'E']).join(''), 'QWEQQRQWQWRWWEEREE');
+  assert.equal(fullSkillOrder(['Q'], ['Q', 'W', 'E']).length, 1);
+});
+
+test('bộ đồ dưới 5 trận không được dùng làm cốt lõi', () => {
+  const few = { ...champ, builds: [{ ids: [3, 4], pick: 10, play: 2, win: 100 }] };
+  const b = suggestBuild(few, items);
+  assert.deepEqual(b.core, [1, 9, 2]);
+  assert.equal(b.source, null);
+});
+
+const metabot = {
+  ...champ,
+  path: {
+    url: 'x', win: 50, games: 1000, core: [4, 3], boots: { id: 9, pick: 60, win: 50 },
+    items: [{ id: 4, pick: 50, win: 50, minute: 4 }, { id: 3, pick: 40, win: 50, minute: 8 },
+      { id: 3036, pick: 45, win: 52, minute: 16 }, { id: 2, pick: 30, win: 50, minute: 12 }],
+  },
+};
+
+test('có MetaBot thì theo cốt lõi của MetaBot, món sau xếp theo phút hoàn thành', () => {
+  const b = suggestBuild(metabot, items);
+  assert.deepEqual(b.order, [4, 9, 3, 2, 3036, 1]);
+  assert.deepEqual(b.source, { name: 'MetaBot.GG', ids: [4, 3], games: 1000 });
+});
+
+test('ô 4–6 bắt đầu bằng món trong bộ đồ và không gợi ý món đã có', () => {
+  const { slots } = suggestBuild(metabot, items);
+  assert.deepEqual(slots.map((s) => [s.slot, s.options[0].id]), [[4, 2], [5, 3036], [6, 1]]);
+  slots.forEach((s, i) => {
+    const owned = [4, 3, 2, 3036].slice(0, i + 2);
+    assert.ok(s.options.every((o) => !owned.includes(o.id)));
+  });
+  assert.ok(!slots[2].options.some((o) => o.id === 3033), 'không gợi ý Lời Nhắc khi đã có Dominik');
+});
+
+test('bậc trang bị tăng theo tỉ lệ chọn, ít trận thì tỉ lệ thắng gần như không tính', () => {
+  assert.equal(itemTier({ pick: 60, win: 50, games: 900 }, 50), 0);
+  assert.equal(itemTier({ pick: 1, win: 50, games: 900 }, 50), 5);
+  assert.equal(itemTier({ pick: 6, win: 100, games: 2 }, 50), itemTier({ pick: 6, win: 50, games: 2 }, 50));
+});
+
+test('giày bổ sung từ OP.GG không thể phổ biến hơn phần MetaBot còn lại', () => {
+  const boots = bootsOptions({ ...metabot, boots: [{ ids: [8], pick: 90, play: 20, win: 50 }] });
+  assert.deepEqual(boots.map((b) => [b.id, b.pick]), [[9, 60], [8, 40]]);
+});

@@ -1,0 +1,305 @@
+import { use, useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import AugmentTable from '../components/AugmentTable.jsx';
+import { Picker } from '../components/Controls.jsx';
+import { AugmentIcon, Gold, ItemIcon, Rich, SpellIcon, Tier } from '../components/Game.jsx';
+import Tooltip from '../components/Tooltip.jsx';
+import { availableStyles, buildPath, fullSkillOrder, suggestBuild } from '../lib/build.js';
+import { RARITIES, ROLES, championDetail, img, num, patchLabel, pct, rarityLabel, useTitle, useWiki } from '../lib/data.js';
+
+export default function Champion() {
+  const { key } = useParams();
+  const { champions } = useWiki();
+  const champ = champions.find((c) => c.key === key);
+  if (!champ) {
+    return (
+      <section className="panel page-head">
+        <h1>Không có tướng này</h1>
+        <p><Link to="/">Về bảng xếp hạng tướng</Link></p>
+      </section>
+    );
+  }
+  return <ChampionPage key={key} champ={champ} />;
+}
+
+const Panel = ({ title, children }) => <section className="panel"><h2>{title}</h2>{children}</section>;
+const Empty = () => <p className="muted center">Nguồn chưa có đủ trận để thống kê.</p>;
+
+/** Hàng trang bị kèm bậc; món đầu là món trong bộ đồ đứng đầu. */
+function TierRow({ entries }) {
+  if (!entries.length) return <Empty />;
+  return (
+    <div className="tier-items">
+      {entries.some((e) => e.tier !== undefined) && <span className="muted">Bậc</span>}
+      {entries.map((e, i) => (
+        <div key={e.id}>
+          <span className={`group ${i === 0 ? 'on' : ''}`}><ItemIcon id={e.id} size={48} stat={e.games ? e : null} /></span>
+          {e.tier !== undefined && <Tier tier={e.tier} />}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SkillGrid({ skills, info, url }) {
+  const main = skills[0];
+  if (!main?.orders.length) return <Empty />;
+  const order = fullSkillOrder(main.orders[0].order, main.ids);
+  return (
+    <>
+      <div className="skill-wrap">
+        <div className="skill-grid" role="img" aria-label={`Thứ tự cộng kỹ năng từ cấp 1: ${order.join(', ')}`}
+          style={{ gridTemplateColumns: `26px repeat(${order.length}, minmax(21px, 1fr))` }}>
+          <span />
+          {order.map((_, i) => <span key={i} className="lv">{i + 1}</span>)}
+          {['Q', 'W', 'E', 'R'].flatMap((k, row) => [
+            info ? <img key={k} src={url.spell(info.spells[row].image)} alt="" width="22" height="22" /> : <b key={k}>{k}</b>,
+            ...order.map((o, i) => <span key={k + i} className={o === k ? `sk sk-${k}` : 'sk'}>{o === k ? k : ''}</span>),
+          ])}
+        </div>
+      </div>
+      <p className="priority">
+        Ưu tiên {main.ids.map((k, i) => <span key={k}>{i > 0 && ' > '}<b className={`t-${k}`}>{k}</b></span>)}
+        <small className="muted"> · chọn {pct(main.pick)}, {num(main.play)} trận</small>
+      </p>
+    </>
+  );
+}
+
+function Hero({ champ, info, url, children }) {
+  const { meta } = useWiki();
+  const abilities = info ? [
+    { ...info.passive, key: 'P', src: url.passive(info.passive.image) },
+    ...info.spells.map((s) => ({ ...s, src: url.spell(s.image) })),
+  ] : [];
+  return (
+    <section className="hero" style={{ '--splash': `url("${url.splash(champ.image)}")` }}>
+      <div className="hero-top">
+        <img className={`portrait edge-${champ.tier}`} src={url.champion(champ.image)} alt="" width="112" height="112" />
+        <div>
+          <h1>{champ.name} ARAM: Hỗn Loạn</h1>
+          <p className="muted">{champ.title} · {champ.tags.map((t) => ROLES[t] ?? t).join(', ')}</p>
+          <div className="abilities">
+            <span className="chip">Bản vá {patchLabel(meta.patch)}</span>
+            {abilities.map((s) => (
+              <Tooltip key={s.key} content={<><strong>{s.name}</strong> <span className="muted">[{s.key === 'P' ? 'Nội tại' : s.key}]</span><p><Rich text={s.desc} /></p></>}>
+                <span className="ability" tabIndex={0} role="img" aria-label={s.name}>
+                  <img src={s.src} alt="" width="38" height="38" /><small>{s.key}</small>
+                </span>
+              </Tooltip>
+            ))}
+          </div>
+        </div>
+      </div>
+      {children}
+      <p className="hero-foot"><span>Cấp độ: <Tier tier={champ.tier} /></span><span>Hạng <b>{champ.rank}</b></span></p>
+    </section>
+  );
+}
+
+function BuildPanels({ champ, data, build, url }) {
+  const { itemById, augmentById } = useWiki();
+  const note = build.derived
+    ? 'Gợi ý tự suy ra từ chỉ số trang bị và lựa chọn của bạn, không phải thống kê.'
+    : build.source
+      ? `Cốt lõi theo hai món lên đầu phổ biến nhất trên ${build.source.name} (${num(build.source.games)} trận), phần còn lại theo tỉ lệ chọn từng món.`
+      : 'Ghép theo tỉ lệ chọn từng món, vì chưa có bộ đồ nào đủ 5 trận.';
+  return (
+    <>
+      <div className="cols">
+        <Panel title={`Lõi cho ${champ.name}`}>
+          {RARITIES.map(([r, label]) => (
+            <div key={r}>
+              <h3 className={`r-${r}`}>{label}</h3>
+              <div className="top-augments">
+                {data.augments.filter((a) => augmentById.get(a.id).rarity === r).slice(0, 3).map((a) => (
+                  <div key={a.id}>
+                    <AugmentIcon id={a.id}>
+                      <p><Link to={`/loi/${a.id}`}>{augmentById.get(a.id).name}</Link><small>Cấp độ: <Tier tier={a.tier} /></small></p>
+                    </AugmentIcon>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </Panel>
+        <div className="stack">
+          <Panel title="Phép bổ trợ">
+            {data.spells.length ? (
+              <div className="pairs">
+                {data.spells.map((p, i) => (
+                  <span key={p.join()} className={`group ${i === 0 ? 'on' : ''}`}>{p.map((s) => <SpellIcon key={s} id={s} />)}</span>
+                ))}
+              </div>
+            ) : <Empty />}
+          </Panel>
+          <Panel title="Trang bị khởi đầu">
+            {data.starters.length ? (
+              <div className="pairs">
+                {data.starters.slice(0, 3).map((s, i) => (
+                  <span key={i} className="with-caption">
+                    <span className={`group ${i === 0 ? 'on' : ''}`}>
+                      {[...new Set(s.ids)].map((id) => <ItemIcon key={id} id={id} count={s.ids.filter((x) => x === id).length} />)}
+                    </span>
+                    <small>{pct(s.pick)} · {num(s.play)} trận</small>
+                  </span>
+                ))}
+              </div>
+            ) : <Empty />}
+          </Panel>
+        </div>
+        <Panel title="Thứ tự kỹ năng"><SkillGrid skills={data.skills} info={data.info} url={url} /></Panel>
+        <Panel title="Bộ trang bị">
+          {build.order.length ? (
+            <>
+              <div className="full-build">
+                <div><small>Cốt lõi</small><span className="group on">{build.core.map((id) => <ItemIcon key={id} id={id} />)}</span></div>
+                {build.rest.length > 0 && <div><small>Tiếp theo</small><span className="group">{build.rest.map((id) => <ItemIcon key={id} id={id} />)}</span></div>}
+              </div>
+              <p className="note">Tổng <Gold value={build.order.reduce((n, id) => n + itemById.get(id).price, 0)} />. {note}</p>
+            </>
+          ) : <Empty />}
+        </Panel>
+      </div>
+      <Panel title="Thứ tự xây dựng vật phẩm">
+        {build.order.length ? (
+          <ol className="path">
+            {buildPath(build.order, itemById).map((s, i) => (
+              <li key={i}><ItemIcon id={s.id} size={s.done ? 48 : 42} highlight={s.done} />{s.done && <Gold value={itemById.get(s.id).price} />}</li>
+            ))}
+          </ol>
+        ) : <Empty />}
+      </Panel>
+      {build.slots.length > 0 && (
+        <div className="cols three">
+          {build.slots.map((s) => <Panel key={s.slot} title={`Tùy chọn trang bị ô ${s.slot}`}><TierRow entries={s.options} /></Panel>)}
+        </div>
+      )}
+      <div className="cols">
+        <Panel title="Thuốc tiên">
+          <TierRow entries={build.elixirs.map((id) => ({ id }))} />
+          <p className="note">Xếp theo chỉ số của bộ đồ, vì chưa nguồn nào có thống kê về thuốc.</p>
+        </Panel>
+        <Panel title={`Giày ${champ.name}`}><TierRow entries={build.boots.slice(0, 5)} /></Panel>
+      </div>
+      <p className="note source">
+        Bậc trang bị do wiki tính từ tỉ lệ chọn và tỉ lệ thắng; rê chuột vào từng món để xem số liệu.
+        {data.path && <> Nguồn: <a href={data.path.url} target="_blank">MetaBot.GG</a>, {num(data.path.games)} trận trong 30 ngày.</>}
+      </p>
+      <Panel title={`Tất cả lõi của ${champ.name}`}><AugmentTable rows={data.augments} /></Panel>
+    </>
+  );
+}
+
+function ChampionPage({ champ }) {
+  const data = use(championDetail(champ.key));
+  const { itemById, augmentById, augments, meta } = useWiki();
+  const url = img(meta.version);
+  const [tab, setTab] = useState('build');
+  const [style, setStyle] = useState(null);
+  const [augmentId, setAugmentId] = useState(null);
+  useTitle(`${champ.name} — lõi và trang bị`);
+
+  const tierById = useMemo(() => new Map(data.augments.map((a) => [a.id, a.tier])), [data]);
+  const augment = augmentId ? augmentById.get(augmentId) : null;
+  const build = useMemo(() => suggestBuild(data, itemById, { style, augment }), [data, itemById, style, augment]);
+
+  const styleOptions = useMemo(() => {
+    const first = suggestBuild(data, itemById).core[0];
+    return [
+      { id: null, label: 'Đề xuất', icon: first && url.item(first) },
+      ...availableStyles(data, itemById).map((s) => ({ ...s, icon: url.item(s.item) })),
+    ];
+  }, [data, itemById, meta.version]);
+  const augmentOptions = useMemo(() => [
+    { id: null, label: 'Chọn lối chơi tăng cường' },
+    ...augments.filter((a) => tierById.has(a.id)).sort((a, b) => a.name.localeCompare(b.name, 'vi'))
+      .map((a) => ({ id: a.id, label: a.name, icon: a.icon })),
+  ], [augments, tierById]);
+
+  return (
+    <>
+      <Hero champ={champ} info={data.info} url={url}>
+        <div className="hero-pickers">
+          <div>
+            <p className="field-label">Phong cách xây dựng trang bị:</p>
+            <Picker label="Phong cách xây dựng trang bị" value={style} onChange={setStyle} options={styleOptions} />
+          </div>
+          <div>
+            <p className="field-label">Lõi đang có:</p>
+            <Picker label="Lõi đang có" value={augmentId} onChange={setAugmentId} options={augmentOptions} searchable />
+          </div>
+        </div>
+      </Hero>
+      <div className="tabs" role="tablist" aria-label={champ.name}>
+        {[['build', 'Build'], ['info', 'Thông tin']].map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
+        ))}
+      </div>
+      {tab === 'info' ? <Info info={data.info} url={url} /> : (
+        <>
+          {augment && (
+            <section className="panel chosen">
+              <AugmentIcon id={augment.id} size={56} />
+              <div>
+                <h2>{augment.name} <small className={`r-${augment.rarity}`}>{rarityLabel(augment.rarity)}</small></h2>
+                <p><Rich text={augment.desc} /></p>
+              </div>
+              <p>Với {champ.name}: <Tier tier={tierById.get(augment.id)} /></p>
+            </section>
+          )}
+          <BuildPanels champ={champ} data={data} build={build} url={url} />
+        </>
+      )}
+    </>
+  );
+}
+
+const STATS = [
+  ['hp', 'hpperlevel', 'Máu'], ['mp', 'mpperlevel', 'Năng lượng'], ['attackdamage', 'attackdamageperlevel', 'Sức mạnh công kích'],
+  ['attackspeed', null, 'Tốc độ đánh'], ['armor', 'armorperlevel', 'Giáp'], ['spellblock', 'spellblockperlevel', 'Kháng phép'],
+  ['attackrange', null, 'Tầm đánh'], ['movespeed', null, 'Tốc độ di chuyển'],
+];
+
+function Info({ info, url }) {
+  if (!info) return <Panel title="Thông tin"><Empty /></Panel>;
+  const tips = [['Mẹo khi chơi', info.allytips], ['Mẹo khi đối đầu', info.enemytips]].filter(([, t]) => t.length);
+  return (
+    <>
+      <Panel title="Kỹ năng">
+        <ul className="spell-list">
+          <li>
+            <img src={url.passive(info.passive.image)} alt="" width="52" height="52" />
+            <div><h3>{info.passive.name} <small className="muted">Nội tại</small></h3><p><Rich text={info.passive.desc} /></p></div>
+          </li>
+          {info.spells.map((s) => (
+            <li key={s.key}>
+              <img src={url.spell(s.image)} alt="" width="52" height="52" />
+              <div>
+                <h3>{s.name} <small className={`t-${s.key}`}>{s.key}</small></h3>
+                <p className="muted">Hồi chiêu {s.cooldown}s · Tiêu hao {s.cost}{Number(s.range) < 20000 && ` · Tầm ${s.range}`}</p>
+                <p><Rich text={s.desc} /></p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Panel>
+      <div className="cols">
+        <Panel title="Chỉ số cơ bản">
+          <dl className="stats">
+            {STATS.filter(([k]) => info.stats[k]).map(([k, per, label]) => (
+              <div key={k}>
+                <dt>{k === 'mp' ? info.partype : label}</dt>
+                <dd>{num(info.stats[k])}{info.stats[per] > 0 && <small className="muted"> +{num(info.stats[per])}/cấp</small>}</dd>
+              </div>
+            ))}
+          </dl>
+        </Panel>
+        <Panel title="Tiểu sử"><p>{info.lore}</p></Panel>
+        {tips.map(([title, list]) => (
+          <Panel key={title} title={title}><ul className="tips">{list.map((t) => <li key={t}>{t}</li>)}</ul></Panel>
+        ))}
+      </div>
+    </>
+  );
+}
