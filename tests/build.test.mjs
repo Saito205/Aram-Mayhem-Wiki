@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { availableStyles, bootsOptions, buildPath, fullSkillOrder, itemTier, suggestBuild } from '../src/lib/build.js';
+import { availableStyles, bootsOptions, buildPath, fullSkillOrder, itemTier, suggestBuild, rankStarters } from '../src/lib/build.js';
 
 const item = (id, name, styles, extra = {}) => [id, { id, name, styles, price: 3000, from: [], into: [], tags: [], ...extra }];
 const items = new Map([
@@ -92,4 +92,11 @@ test('bậc trang bị tăng theo tỉ lệ chọn, ít trận thì tỉ lệ th
 test('giày bổ sung từ OP.GG không thể phổ biến hơn phần MetaBot còn lại', () => {
   const boots = bootsOptions({ ...metabot, boots: [{ ids: [8], pick: 90, play: 20, win: 50 }] });
   assert.deepEqual(boots.map((b) => [b.id, b.pick]), [[9, 60], [8, 40]]);
+});
+
+test('trang bị khởi đầu theo phong cách đang chọn', () => {
+  const items = new Map([[1, { styles: ['ap'] }], [2, { styles: ['hp'] }], [3, { styles: ['hp'] }], [4, { styles: [] }]]);
+  const starters = [{ ids: [4, 1], pick: 50 }, { ids: [2, 4], pick: 7 }, { ids: [2, 3], pick: 3 }];
+  assert.deepEqual(rankStarters(starters, items, ['hp']).map((s) => s.pick), [3, 7, 50]);
+  assert.equal(rankStarters(starters, items, []), starters);
 });

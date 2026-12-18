@@ -126,7 +126,19 @@ export function suggestBuild(champ, items, { style = null, augment = null } = {}
     slots,
     boots: boots.filter((e, i) => i === 0 || e.games >= 2),
     elixirs: elixirs(picked, items),
+    starters: rankStarters(champ.starters ?? [], items, style ? [style] : augment?.styles ?? []),
   };
+}
+
+/**
+ * Trang bị khởi đầu hợp phong cách đang chọn lên trước: xếp theo số món đúng chỉ số,
+ * cùng số món thì theo tỉ lệ chọn. Không món nào hợp thì giữ thứ tự thống kê.
+ */
+export function rankStarters(starters, items, styles) {
+  if (!styles.length) return starters;
+  const fit = (s) => new Set(s.ids.filter((id) => items.get(id)?.styles.some((x) => styles.includes(x)))).size;
+  return starters.map((s) => ({ ...s, fit: fit(s) }))
+    .sort((a, b) => b.fit - a.fit || b.pick - a.pick);
 }
 
 const ELIXIRS = [

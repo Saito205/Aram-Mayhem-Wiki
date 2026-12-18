@@ -134,9 +134,9 @@ function BuildPanels({ champ, data, build, url }) {
             ) : <Empty />}
           </Panel>
           <Panel title="Trang bị khởi đầu">
-            {data.starters.length ? (
+            {build.starters.length ? (
               <div className="pairs">
-                {data.starters.slice(0, 3).map((s, i) => (
+                {build.starters.slice(0, 3).map((s, i) => (
                   <span key={i} className="with-caption">
                     <span className={`group ${i === 0 ? 'on' : ''}`}>
                       {[...new Set(s.ids)].map((id) => <ItemIcon key={id} id={id} count={s.ids.filter((x) => x === id).length} />)}
