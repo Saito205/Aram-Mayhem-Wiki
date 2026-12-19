@@ -80,8 +80,9 @@ export function availableStyles(champ, items) {
   });
 }
 
-export function suggestBuild(champ, items, { style = null, augment = null } = {}) {
-  const derived = Boolean(style || augment);
+/** augments: các lõi đang có (có thể nhiều); augment: cách gọi cũ cho một lõi. */
+export function suggestBuild(champ, items, { style = null, augment = null, augments = augment ? [augment] : [] } = {}) {
+  const derived = Boolean(style || augments.length);
   const pool = itemPool(champ, items);
   const byId = new Map(pool.map((e) => [e.id, e]));
   let picked = [];
@@ -89,10 +90,10 @@ export function suggestBuild(champ, items, { style = null, augment = null } = {}
     if (picked.length < 5 && isFinished(items.get(id)) && !picked.some((p) => clash(p, id))) picked.push(id);
   };
 
-  // Điểm = tỉ lệ chọn, nhân thêm khi món hợp với lối chơi/lõi đang chọn.
+  // Điểm = tỉ lệ chọn, nhân thêm khi món hợp với các lõi đang chọn (mỗi lõi tính tối đa 2 chỉ số).
   const weight = (id) => {
-    const fromAugment = augment ? augment.styles.filter((s) => items.get(id).styles.includes(s)).length : 0;
-    return 1 + Math.min(fromAugment, 2) * 0.75;
+    const fit = augments.reduce((n, a) => n + Math.min(a.styles.filter((s) => items.get(id).styles.includes(s)).length, 2), 0);
+    return 1 + Math.min(fit, 3) * 0.75;
   };
   const ranked = pool.map((e) => ({ ...e, score: e.pick * weight(e.id) })).sort((a, b) => b.score - a.score);
 
@@ -100,9 +101,9 @@ export function suggestBuild(champ, items, { style = null, augment = null } = {}
   const opgg = champ.builds.find((b) => b.play >= MIN_BUILD_GAMES && b.ids.filter((id) => isFinished(items.get(id))).length >= 2);
   const source = champ.path ? { name: 'MetaBot.GG', ids: champ.path.core, games: champ.path.games }
     : opgg ? { name: 'OP.GG', ids: opgg.ids, games: opgg.play } : null;
-  namedItems(augment, items).slice(0, 1).forEach(add);
+  for (const a of augments) namedItems(a, items).slice(0, 1).forEach(add);
   if (style) ranked.filter((e) => items.get(e.id).styles.includes(style)).forEach((e) => add(e.id));
-  else if (!augment) source?.ids.forEach(add);
+  else if (!augments.length) source?.ids.forEach(add);
   ranked.forEach((e) => add(e.id));
 
   // Từ món thứ ba trở đi xếp theo phút hoàn thành trung bình.
@@ -126,7 +127,7 @@ export function suggestBuild(champ, items, { style = null, augment = null } = {}
     slots,
     boots: boots.filter((e, i) => i === 0 || e.games >= 2),
     elixirs: elixirs(picked, items),
-    starters: rankStarters(champ.starters ?? [], items, style ? [style] : augment?.styles ?? []),
+    starters: rankStarters(champ.starters ?? [], items, style ? [style] : [...new Set(augments.flatMap((a) => a.styles))]),
   };
 }
 

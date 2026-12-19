@@ -1,8 +1,10 @@
 import { use, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import AugmentPicker from '../components/AugmentPicker.jsx';
 import AugmentTable from '../components/AugmentTable.jsx';
 import { Picker } from '../components/Controls.jsx';
 import { AugmentIcon, Gold, ItemIcon, Rich, SpellIcon, Tier } from '../components/Game.jsx';
+import { Icon } from '../components/Icons.jsx';
 import Tooltip from '../components/Tooltip.jsx';
 import { availableStyles, buildPath, fullSkillOrder, suggestBuild } from '../lib/build.js';
 import { RARITIES, ROLES, championDetail, img, num, patchLabel, pct, rarityLabel, useTitle, useWiki } from '../lib/data.js';
@@ -197,12 +199,12 @@ function ChampionPage({ champ }) {
   const url = img(meta.version);
   const [tab, setTab] = useState('build');
   const [style, setStyle] = useState(null);
-  const [augmentId, setAugmentId] = useState(null);
+  const [augmentIds, setAugmentIds] = useState([]);
   useTitle(`${champ.name} — lõi và trang bị`);
 
   const tierById = useMemo(() => new Map(data.augments.map((a) => [a.id, a.tier])), [data]);
-  const augment = augmentId ? augmentById.get(augmentId) : null;
-  const build = useMemo(() => suggestBuild(data, itemById, { style, augment }), [data, itemById, style, augment]);
+  const chosen = useMemo(() => augmentIds.map((id) => augmentById.get(id)).filter(Boolean), [augmentIds, augmentById]);
+  const build = useMemo(() => suggestBuild(data, itemById, { style, augments: chosen }), [data, itemById, style, chosen]);
 
   const styleOptions = useMemo(() => {
     const first = suggestBuild(data, itemById).core[0];
@@ -211,11 +213,8 @@ function ChampionPage({ champ }) {
       ...availableStyles(data, itemById).map((s) => ({ ...s, icon: url.item(s.item) })),
     ];
   }, [data, itemById, meta.version]);
-  const augmentOptions = useMemo(() => [
-    { id: null, label: 'Chọn lối chơi tăng cường' },
-    ...augments.filter((a) => tierById.has(a.id)).sort((a, b) => a.name.localeCompare(b.name, 'vi'))
-      .map((a) => ({ id: a.id, label: a.name, icon: a.icon })),
-  ], [augments, tierById]);
+  const augmentOptions = useMemo(() => augments.filter((a) => tierById.has(a.id))
+    .sort((a, b) => a.name.localeCompare(b.name, 'vi')), [augments, tierById]);
 
   return (
     <>
@@ -227,7 +226,7 @@ function ChampionPage({ champ }) {
           </div>
           <div>
             <p className="field-label">Lõi đang có:</p>
-            <Picker label="Lõi đang có" value={augmentId} onChange={setAugmentId} options={augmentOptions} searchable />
+            <AugmentPicker label="Lõi đang có" augments={augmentOptions} value={augmentIds} onChange={setAugmentIds} />
           </div>
         </div>
       </Hero>
@@ -238,16 +237,18 @@ function ChampionPage({ champ }) {
       </div>
       {tab === 'info' ? <Info info={data.info} url={url} /> : (
         <>
-          {augment && (
-            <section className="panel chosen">
+          {chosen.map((augment) => (
+            <section key={augment.id} className="panel chosen">
               <AugmentIcon id={augment.id} size={56} />
               <div>
                 <h2>{augment.name} <small className={`r-${augment.rarity}`}>{rarityLabel(augment.rarity)}</small></h2>
                 <p><Rich text={augment.desc} /></p>
               </div>
               <p>Với {champ.name}: <Tier tier={tierById.get(augment.id)} /></p>
+              <button type="button" className="remove" aria-label={`Bỏ lõi ${augment.name}`} title="Bỏ lõi này"
+                onClick={() => setAugmentIds((ids) => ids.filter((id) => id !== augment.id))}><Icon name="close" size={18} /></button>
             </section>
-          )}
+          ))}
           <BuildPanels champ={champ} data={data} build={build} url={url} />
         </>
       )}

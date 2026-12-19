@@ -32,6 +32,13 @@ test('lõi nhắc tên món nào thì món đó lên đầu', () => {
   assert.equal(suggestBuild(champ, items, { augment }).core[0], 4);
 });
 
+test('chọn nhiều lõi thì món mỗi lõi nhắc tới đều có, và bộ đồ thành gợi ý', () => {
+  const augments = [{ name: 'Nâng Cấp Trượng Bốn', desc: [], styles: [] }, { name: 'x', desc: [['kèm Trượng Ba', '']], styles: [] }];
+  const b = suggestBuild(champ, items, { augments });
+  assert.equal(b.derived, true);
+  assert.deepEqual([b.order[0], b.order[2]], [4, 3]);
+});
+
 test('không vỡ khi tướng chưa có dữ liệu', () => {
   const b = suggestBuild({ builds: [], boots: [], items: [] }, items);
   assert.deepEqual([b.core, b.rest, b.order], [[], [], []]);
