@@ -157,6 +157,15 @@ function format(f, scale, literalPercent) {
   return text;
 }
 
+/** Công thức của biến (để biết lõi tăng theo chỉ số nào); null khi không đọc được. */
+function formulaOf(spell, token) {
+  try {
+    return evaluate(spell, token.replace(/\*.*$/, ''));
+  } catch {
+    return null;
+  }
+}
+
 /** Giá trị hiển thị của biến, ví dụ "CritChance*100"; null khi tệp game không có. */
 export function resolve(spell, token, literalPercent = false) {
   const [, name, times] = token.match(/^(.+?)(?:\*(-?[\d.]+))?$/);
@@ -190,7 +199,13 @@ export function augmentDescriber(modeData, strings) {
     return out;
   };
 
-  return (id) => {
+  const describe = (id) => pick(id)?.text ?? null;
+  /** Chỉ số mà các con số của lõi tăng theo: [{ stat, coefficient, label }], ví dụ AP 0,75. */
+  describe.scaling = (id) => (pick(id)?.formulas ?? []).flatMap((f) => f.extras.filter((e) => !e.stack)
+    .map((e) => ({ tag: e.tag, label: e.label, coefficient: e.coefficient * (f.percent ? 100 : 1) })));
+  return describe;
+
+  function pick(id) {
     const a = augments.get(id);
     if (!a) return null;
     const spell = modeData[a.RootSpell]?.mSpell ?? {};
@@ -198,6 +213,7 @@ export function augmentDescriber(modeData, strings) {
     const fill = (raw, summary) => {
       if (!raw) return null;
       let missing = false;
+      const formulas = [];
       const lines = raw
         .replace(...(WORDING[a.AugmentNameId] ?? ['', '']))
         .replace(/@SpellName@/gi, ability)
@@ -213,10 +229,12 @@ export function augmentDescriber(modeData, strings) {
         .map((line, i) => (/@f\d/.test(line) ? (i === 0 && summary) || (line.match(/<[^>]*>/g) ?? []).join('') : line)); // giữ thẻ để không hỏng màu
       const filled = lines.join('<br>').replace(/@([^@<>]+)@(%?)(?=(\p{L})?)/gu, (all, token, sign, letter) => {
         const value = /^QuestRequirement$/i.test(token) ? questGoal(quest) : resolve(spell, token, Boolean(sign));
+        const formula = value !== null && formulaOf(spell, token);
+        if (formula) formulas.push(formula);
         if (value === null) missing = true;
         return (value ?? '?') + (letter ? ' ' : '');
       }).replace(/(\(các cấp sau[^)]*\)) lần/g, 'lần $1');
-      return filled.replace(/<[^>]*>|\s/g, '') ? { text: filled, missing } : null;
+      return filled.replace(/<[^>]*>|\s/g, '') ? { text: filled, missing, formulas } : null;
     };
     const summary = expand(a.DescriptionTra);
     let tooltip = expand(a.AugmentTooltipTra);
@@ -224,8 +242,8 @@ export function augmentDescriber(modeData, strings) {
     if (tooltip && !/gold/i.test(tooltip)) tooltip += summary?.match(/<br><br>Nhận <gold>[^<]*<\/gold>\.?$/)?.[0] ?? '';
     const options = [fill(tooltip, summary), fill(summary)].filter(Boolean);
     if (process.env.DEBUG && options[0]?.missing) console.warn('thiếu:', a.AugmentNameId, options[0].text);
-    return (options.find((o) => !o.missing) ?? options[0])?.text ?? null;
-  };
+    return options.find((o) => !o.missing) ?? options[0] ?? null;
+  }
 }
 
 /** Mốc nhiệm vụ: "18", hoặc "50 (các cấp sau: 250, 700)". */

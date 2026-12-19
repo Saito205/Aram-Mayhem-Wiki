@@ -78,3 +78,13 @@ test('đọc phần trang bị của MetaBot', () => {
   });
   assert.equal(parseBuildPath('<html></html>', 'u'), null);
 });
+
+test('lõi cần lên đồ gì', async () => {
+  const { augmentFocus } = await import('../scripts/lib/styles.mjs');
+  assert.deepEqual(augmentFocus([{ label: 'AP', coefficient: 0.75 }], 'Đòn Đánh gây thêm sát thương vật lý.').focus, ['ap']);
+  // 150% AD cộng thêm nặng hơn 70% AP, nhưng cả hai vẫn đáng kể.
+  assert.deepEqual(augmentFocus([{ label: 'AD cộng thêm', coefficient: 1.5 }, { label: 'AP', coefficient: 0.7 }], '').focus, ['ad', 'ap']);
+  assert.deepEqual(augmentFocus([{ label: 'AP', coefficient: 0.08 }, { label: 'Máu tối đa', coefficient: 0.05 }], '').focus, ['hp']);
+  const r = augmentFocus([], 'Nhận 20–80 Sức Mạnh Phép Thuật. Gây 3% Máu tối đa của mục tiêu.');
+  assert.deepEqual(r, { focus: [], styles: ['ap'] });
+});

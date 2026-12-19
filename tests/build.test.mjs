@@ -39,6 +39,13 @@ test('chọn nhiều lõi thì món mỗi lõi nhắc tới đều có, và bộ
   assert.deepEqual([b.order[0], b.order[2]], [4, 3]);
 });
 
+test('lõi tăng theo AP thì bộ đồ ưu tiên đồ AP, dù tướng thường lên đồ khác', () => {
+  const augment = { name: 'x', desc: [], styles: [], focus: ['ap'] };
+  const b = suggestBuild(champ, items, { augment });
+  assert.deepEqual([b.order[0], b.order[2]], [3, 4]);
+  assert.deepEqual(suggestBuild(champ, items, { augment: { ...augment, focus: [] } }).order[0], 1);
+});
+
 test('không vỡ khi tướng chưa có dữ liệu', () => {
   const b = suggestBuild({ builds: [], boots: [], items: [] }, items);
   assert.deepEqual([b.core, b.rest, b.order], [[], [], []]);

@@ -21,21 +21,52 @@ export function itemStyles(tags, description) {
   return Object.keys(ITEM_RULES).filter((k) => ITEM_RULES[k](set, description));
 }
 
-const AUGMENT_RULES = {
-  crit: /chí mạng/i,
-  onhit: /tốc độ đánh|trên đòn đánh|đòn đánh/i,
+
+// Lõi cần lên đồ gì: ưu tiên chỉ số mà con số của lõi tăng theo (công thức trong tệp game),
+// không có thì xem lõi cho chỉ số nào. Lõi tiện ích (không gắn chỉ số) không đổi bộ đồ.
+const SCALING = [
+  [/Xuyên Kháng Phép/, 'mpen'], [/Sát Lực/, 'lethality'], [/^AP/, 'ap'], [/^AD/, 'ad'],
+  [/^Máu tối đa/, 'hp'], [/^Giáp/, 'ar'], [/^Kháng Phép/, 'mr'], [/^Năng Lượng/, 'mana'],
+  [/Chí Mạng/, 'crit'], [/^Tốc Độ Di Chuyển/, 'ms'], [/^Điểm Hồi Kỹ Năng/, 'cdr'],
+];
+// Giá trị chỉ số thường gặp cuối trận, để so hệ số: 75% AP nặng hơn 4% Máu tối đa.
+const TYPICAL = { ap: 300, ad: 200, hp: 1500, ar: 120, mr: 100, mana: 1200 };
+const GAINS = {
+  ap: /sức mạnh phép thuật|\bAP\b/i,
+  ad: /sức mạnh công kích|\bAD\b/i,
+  crit: /tỉ lệ chí mạng|sát thương chí mạng/i,
+  onhit: /tốc độ đánh|trên đòn đánh|khi đánh trúng/i,
   lethality: /sát lực|xuyên giáp/i,
-  ad: /sức mạnh công kích|SMCK|sát thương vật lý/i,
-  ap: /sức mạnh phép thuật|SMPT|sát thương phép/i,
-  cdr: /điểm hồi|hồi chiêu|hồi kỹ năng/i,
-  hp: /máu tối đa|máu cộng thêm|lượng máu/i,
+  mpen: /xuyên kháng phép/i,
+  cdr: /điểm hồi kỹ năng/i,
+  hp: /máu tối đa(?! của (?:mục tiêu|kẻ địch|tướng địch))|máu cộng thêm|\d+ máu\b/i,
   ar: /(?<!xuyên )giáp(?! ảo)/i,
-  mr: /kháng phép/i,
-  ls: /hút máu|hút hồn/i,
-  ms: /tốc độ di chuyển/i,
-  mana: /năng lượng/i,
+  mr: /(?<!xuyên )kháng phép/i,
+  ls: /hút máu/i,
+  mana: /năng lượng tối đa|\d+ năng lượng/i,
 };
 
-export function augmentStyles(text) {
-  return Object.keys(AUGMENT_RULES).filter((k) => AUGMENT_RULES[k].test(text));
+/**
+ * scaling: [{ label, coefficient }] từ công thức của lõi; text: mô tả đầy đủ.
+ * focus: chỉ số lõi tăng theo (nên lên đồ đó); styles: chỉ số lõi nhắc tới (hợp nhẹ).
+ */
+export function augmentFocus(scaling, text) {
+  const clean = text.replace(/dưới \d+% máu|(?:theo|lên tới \d+%|giảm) máu tối đa|máu tối đa của (?:mục tiêu|kẻ địch|tướng địch|họ)/gi, '');
+  const gains = Object.keys(GAINS).filter((s) => GAINS[s].test(clean));
+  const styles = gains.length <= 3 ? gains : []; // nhắc quá nhiều chỉ số thì là lõi chung chung
+  return { focus: scalingFocus(scaling), styles };
+}
+
+function scalingFocus(scaling) {
+  const score = {};
+  for (const { label, coefficient } of scaling) {
+    const style = SCALING.find(([re]) => re.test(label))?.[1];
+    if (style) score[style] = (score[style] ?? 0) + coefficient * (TYPICAL[style] ?? 1);
+  }
+  const main = Object.entries(score).filter(([s]) => TYPICAL[s]);
+  if (main.length) {
+    const top = Math.max(...main.map(([, v]) => v));
+    return main.filter(([, v]) => v >= top * 0.4).sort((a, b) => b[1] - a[1]).map(([s]) => s);
+  }
+  return Object.keys(score);
 }

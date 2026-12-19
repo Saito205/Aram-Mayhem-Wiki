@@ -10,7 +10,7 @@ import { metabotUrl, parseBuildPath } from './lib/metabot.mjs';
 import { plain, richText } from './lib/text.mjs';
 import { augmentDescriber } from './lib/values.mjs';
 import { activeAugmentIds, isCurrent } from './lib/pool.mjs';
-import { augmentStyles, itemStyles } from './lib/styles.mjs';
+import { augmentFocus, itemStyles } from './lib/styles.mjs';
 
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'data');
 const OPGG = 'https://op.gg/vi/lol/modes/aram-mayhem';
@@ -85,14 +85,14 @@ async function main() {
   const official = new Map(Object.values(champData.data).map((c) => [Number(c.key), c]));
   const ranking = parseChampionList(home);
   let activeIds = null;
-  let describe = () => null;
+  let describe = Object.assign(() => null, { scaling: () => [] });
   try {
     const modeData = await getJson(MODE_DATA);
     activeIds = activeAugmentIds(modeData);
     // Tệp chữ của game khá lớn nên cho thêm thời gian.
     describe = await getJson(GAME_TEXT, { timeout: 180_000 }).then((t) => augmentDescriber(modeData, t.entries)).catch((err) => {
       console.warn(`Không đọc được tệp chữ của game (${err.message}). Mô tả lõi lấy tạm từ OP.GG, sẽ thiếu vài con số.`);
-      return () => null;
+      return Object.assign(() => null, { scaling: () => [] });
     });
   } catch (err) {
     console.warn(`Không đọc được dữ liệu lõi của Riot (${err.message}). Có thể còn sót lõi của bản cũ và thiếu vài con số.`);
@@ -126,8 +126,7 @@ async function main() {
     const name = a.name ?? meta?.nameTRA;
     const rarity = RARITY[meta?.rarity] ?? RARITY[a.rarity];
     if (!name || !rarity) continue;
-    const summary = a.desc || a.tooltip || '';
-    const desc = richText(describe(a.id) || summary);
+    const desc = richText(describe(a.id) || a.desc || a.tooltip || '');
     const champions = [];
     for (const [id, d] of details) {
       const s = d.augments.find((x) => x.id === a.id);
@@ -137,8 +136,7 @@ async function main() {
     augments.push({
       id: a.id, name, rarity, tier: a.tier, perf: a.performance, pop: a.popular, desc,
       icon: meta ? assetUrl(meta.augmentLargeIconPath) : a.largeIcon,
-      // Phân loại theo câu tóm tắt: mô tả đầy đủ nhắc quá nhiều chỉ số phụ và thời gian hồi.
-      styles: augmentStyles(`${name} ${plain(richText(summary))}`),
+      ...augmentFocus(describe.scaling(a.id), `${name} ${plain(desc)}`),
       champions: champions.slice(0, 15),
     });
   }

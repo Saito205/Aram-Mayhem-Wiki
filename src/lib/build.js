@@ -90,12 +90,21 @@ export function suggestBuild(champ, items, { style = null, augment = null, augme
     if (picked.length < 5 && isFinished(items.get(id)) && !picked.some((p) => clash(p, id))) picked.push(id);
   };
 
-  // Điểm = tỉ lệ chọn, nhân thêm khi món hợp với các lõi đang chọn (mỗi lõi tính tối đa 2 chỉ số).
+  // Chỉ số mà lõi tăng theo (ví dụ 75% AP) là bắt buộc; chỉ số lõi chỉ nhắc tới thì cộng điểm nhẹ.
+  // Tướng không dùng năng lượng (mana) thì lõi tăng theo năng lượng không có tác dụng lên đồ.
+  const usesMana = !champ.info || champ.info.partype === 'Năng Lượng';
+  const focus = [...new Set(augments.flatMap((a) => a.focus ?? []))].filter((s) => s !== 'mana' || usesMana);
+  const fits = (id) => focus.filter((s) => items.get(id).styles.includes(s)).length;
   const weight = (id) => {
     const fit = augments.reduce((n, a) => n + Math.min(a.styles.filter((s) => items.get(id).styles.includes(s)).length, 2), 0);
-    return 1 + Math.min(fit, 3) * 0.75;
+    return (1 + Math.min(fit, 3) * 0.75) * (fits(id) ? 4 + fits(id) : 1);
   };
   const ranked = pool.map((e) => ({ ...e, score: e.pick * weight(e.id) })).sort((a, b) => b.score - a.score);
+  // Tướng ít khi lên đồ hợp lõi thì lấy thêm món hợp lõi phổ biến trong toàn chế độ.
+  const extra = focus.length && ranked.filter((e) => fits(e.id)).length < 4
+    ? [...items.values()].filter((it) => isFinished(it) && !byId.has(it.id) && fits(it.id) && it.games > 0)
+      .sort((a, b) => fits(b.id) - fits(a.id) || b.games - a.games).map((it) => it.id)
+    : [];
 
   // Bộ đồ có quá ít trận thì kém tin cậy hơn tỉ lệ chọn từng món.
   const opgg = champ.builds.find((b) => b.play >= MIN_BUILD_GAMES && b.ids.filter((id) => isFinished(items.get(id))).length >= 2);
@@ -104,6 +113,8 @@ export function suggestBuild(champ, items, { style = null, augment = null, augme
   for (const a of augments) namedItems(a, items).slice(0, 1).forEach(add);
   if (style) ranked.filter((e) => items.get(e.id).styles.includes(style)).forEach((e) => add(e.id));
   else if (!augments.length) source?.ids.forEach(add);
+  // 4/5 món hợp lõi, món cuối để dành cho món mạnh nhất của tướng nếu chưa có.
+  if (focus.length) [...ranked.filter((e) => fits(e.id)).map((e) => e.id), ...extra].forEach((id) => picked.length < 4 && add(id));
   ranked.forEach((e) => add(e.id));
 
   // Từ món thứ ba trở đi xếp theo phút hoàn thành trung bình.
@@ -127,7 +138,7 @@ export function suggestBuild(champ, items, { style = null, augment = null, augme
     slots,
     boots: boots.filter((e, i) => i === 0 || e.games >= 2),
     elixirs: elixirs(picked, items),
-    starters: rankStarters(champ.starters ?? [], items, style ? [style] : [...new Set(augments.flatMap((a) => a.styles))]),
+    starters: rankStarters(champ.starters ?? [], items, style ? [style] : focus.length ? focus : [...new Set(augments.flatMap((a) => a.styles))]),
   };
 }
 
