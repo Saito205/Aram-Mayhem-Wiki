@@ -115,9 +115,10 @@ test('trang bị khởi đầu theo phong cách đang chọn', () => {
   assert.equal(rankStarters(starters, items, []), starters);
 });
 
-test('lõi gợi ý theo phong cách: lõi tăng theo chỉ số đó lên đầu, bỏ lõi bậc thấp', () => {
+test('bậc lõi đổi theo phong cách: lõi tăng theo chỉ số đó được nâng, lõi theo chỉ số khác bị hạ', () => {
   const byId = new Map([[1, { focus: ['ad'], styles: [] }], [2, { focus: [], styles: [] }], [3, { focus: ['ap'], styles: ['ap'] }], [4, { focus: ['ap'], styles: [] }]]);
   const list = [{ id: 1, tier: 0, perf: 9 }, { id: 2, tier: 0, perf: 8 }, { id: 3, tier: 2, perf: 5 }, { id: 4, tier: 5, perf: 1 }];
-  assert.deepEqual(rankAugments(list, byId, 'ap').map((a) => a.id), [3, 2, 1, 4]);
+  const r = rankAugments(list, byId, 'ap');
+  assert.deepEqual(r.map((a) => [a.id, a.tier]), [[3, 1], [2, 1], [1, 2], [4, 4]]);
   assert.equal(rankAugments(list, byId, null), list);
 });

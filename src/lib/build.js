@@ -194,8 +194,8 @@ export function fullSkillOrder(order, priority) {
 }
 
 /**
- * Lõi gợi ý theo phong cách đang chọn: lõi tăng theo đúng chỉ số lên đầu, rồi lõi nhắc tới chỉ số đó,
- * lõi tiện ích, cuối cùng là lõi tăng theo chỉ số khác. Chỉ xét lõi từ bậc B trở lên; cùng mức thì theo bậc.
+ * Lõi theo phong cách đang chọn: bậc của lõi được nâng/hạ theo mức hợp phong cách (tier mới, baseTier là bậc gốc),
+ * rồi xếp theo bậc mới. Không chọn phong cách thì giữ nguyên.
  */
 export function rankAugments(list, augmentById, style) {
   if (!style) return list;
@@ -206,7 +206,10 @@ export function rankAugments(list, augmentById, style) {
     if (x?.styles?.includes(style)) return 2;
     return x?.focus?.length ? 0 : 1;
   };
-  const all = list.map((a) => ({ ...a, fit: fit(a) }));
-  const rank = (rows) => rows.sort((a, b) => b.fit - a.fit || a.tier - b.tier || b.perf - a.perf);
-  return [...rank(all.filter((a) => a.tier <= 3)), ...rank(all.filter((a) => a.tier > 3))];
+  // Bậc theo phong cách: tăng theo chính chỉ số đó +1 bậc, có liên quan giữ nguyên, lõi tiện ích -1, lõi tăng theo chỉ số khác -2.
+  const shift = (n) => (n >= 3 ? -1 : n >= 2 ? 0 : n >= 1 ? 1 : 2);
+  return list.map((a) => {
+    const n = fit(a);
+    return { ...a, baseTier: a.tier, tier: Math.max(0, Math.min(5, a.tier + shift(n))), fit: n };
+  }).sort((a, b) => a.tier - b.tier || b.fit - a.fit || b.perf - a.perf);
 }

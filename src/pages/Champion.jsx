@@ -112,7 +112,7 @@ function BuildPanels({ champ, data, build, url, style }) {
     <>
       <div className="cols">
         <Panel title={`Lõi cho ${champ.name}`}>
-          {styleLabel && <p className="note center">Ưu tiên lõi hợp phong cách {styleLabel}.</p>}
+          {styleLabel && <p className="note center">Bậc lõi đã chỉnh theo phong cách {styleLabel}: lõi tăng theo {styleLabel} được nâng bậc, lõi theo chỉ số khác bị hạ bậc.</p>}
           {RARITIES.map(([r, label]) => (
             <div key={r}>
               <h3 className={`r-${r}`}>{label}</h3>
@@ -191,7 +191,7 @@ function BuildPanels({ champ, data, build, url, style }) {
         Bậc trang bị do wiki tính từ tỉ lệ chọn và tỉ lệ thắng; rê chuột vào từng món để xem số liệu.
         {data.path && <> Nguồn: <a href={data.path.url} target="_blank">MetaBot.GG</a>, {num(data.path.games)} trận trong 30 ngày.</>}
       </p>
-      <Panel title={`Tất cả lõi của ${champ.name}`}><AugmentTable key={style ?? ''} rows={suggested} fitLabel={styleLabel} /></Panel>
+      <Panel title={`Tất cả lõi của ${champ.name}`}><AugmentTable rows={suggested} /></Panel>
     </>
   );
 }
