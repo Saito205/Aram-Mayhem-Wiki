@@ -6,21 +6,28 @@ import { Segmented } from './Controls.jsx';
 import { AugmentIcon, Rich, Tier } from './Game.jsx';
 
 const COLUMNS = [['name', 'Tên'], ['tier', 'Bậc']];
+const FIT = [[4, 'Chỉ theo chỉ số này', 'Rất hợp'], [3, 'Tăng theo chính chỉ số này', 'Rất hợp'], [2, 'Có tăng theo hoặc cho chỉ số này', 'Hợp'], [1, 'Lõi tiện ích', '—'], [0, 'Tăng theo chỉ số khác', 'Không']];
+const fitText = (n) => FIT.find(([min]) => n >= min);
 const compare = {
+  fit: (a, b) => b.order - a.order,
   name: (a, b) => a.name.localeCompare(b.name, 'vi'),
   tier: (a, b) => a.tier - b.tier,
 };
 
-/** rows: [{ id, tier, perf, pop }], bậc tính theo một tướng hoặc toàn chế độ. */
-export default function AugmentTable({ rows, tall = false }) {
+/**
+ * rows: [{ id, tier, perf, pop, fit? }], bậc tính theo một tướng hoặc toàn chế độ.
+ * fitLabel: tên phong cách đang chọn; khi có, bảng mặc định xếp theo mức hợp phong cách (thứ tự của rows).
+ */
+export default function AugmentTable({ rows, tall = false, fitLabel = null }) {
   const { augmentById } = useWiki();
   const navigate = useNavigate();
   const [view, setView] = useState('table');
   const [rarity, setRarity] = useState('all');
   const [picked, setPicked] = useState([]);
-  const [sort, setSort] = useState({ by: 'tier', dir: 1 });
+  const [sort, setSort] = useState({ by: fitLabel ? 'fit' : 'tier', dir: 1 });
+  const columns = fitLabel ? [...COLUMNS, ['fit', `Hợp ${fitLabel}`]] : COLUMNS;
 
-  const all = useMemo(() => rows.map((r) => ({ ...augmentById.get(r.id), ...r })), [rows, augmentById]);
+  const all = useMemo(() => rows.map((r, i) => ({ ...augmentById.get(r.id), ...r, order: rows.length - i })), [rows, augmentById]);
   const shown = useMemo(() => all
     .filter((a) => (rarity === 'all' || a.rarity === rarity) && (!picked.length || picked.includes(a.id)))
     .sort((a, b) => compare[sort.by](a, b) * sort.dir || a.tier - b.tier || b.pop - a.pop), [all, rarity, picked, sort]);
@@ -57,10 +64,10 @@ export default function AugmentTable({ rows, tall = false }) {
           <table>
             <thead>
               <tr>
-                {COLUMNS.map(([by, label]) => {
+                {columns.map(([by, label]) => {
                   const on = sort.by === by;
                   return (
-                    <th key={by} className={by === 'tier' ? 'tier-col' : undefined} aria-sort={on ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}>
+                    <th key={by} className={by !== 'name' ? 'tier-col' : undefined} aria-sort={on ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}>
                       <button type="button" onClick={() => sortBy(by)}>
                         {label}<i aria-hidden="true">{on ? (sort.dir === 1 ? '▲' : '▼') : '↕'}</i>
                       </button>
@@ -74,6 +81,7 @@ export default function AugmentTable({ rows, tall = false }) {
                 <tr key={a.id} className="clickable" onClick={(e) => !e.target.closest('a') && navigate(`/loi/${a.id}`)}>
                   <td><AugmentIcon id={a.id} size={42}><b>{a.name}</b></AugmentIcon></td>
                   <td><Tier tier={a.tier} /></td>
+                  {fitLabel && <td className={`fit fit-${Math.floor(a.fit)}`} title={fitText(a.fit)[1]}>{fitText(a.fit)[2]}</td>}
                 </tr>
               ))}
             </tbody>

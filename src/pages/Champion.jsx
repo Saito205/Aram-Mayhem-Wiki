@@ -191,7 +191,7 @@ function BuildPanels({ champ, data, build, url, style }) {
         Bậc trang bị do wiki tính từ tỉ lệ chọn và tỉ lệ thắng; rê chuột vào từng món để xem số liệu.
         {data.path && <> Nguồn: <a href={data.path.url} target="_blank">MetaBot.GG</a>, {num(data.path.games)} trận trong 30 ngày.</>}
       </p>
-      <Panel title={`Tất cả lõi của ${champ.name}`}><AugmentTable rows={data.augments} /></Panel>
+      <Panel title={`Tất cả lõi của ${champ.name}`}><AugmentTable key={style ?? ''} rows={suggested} fitLabel={styleLabel} /></Panel>
     </>
   );
 }

@@ -281,3 +281,6 @@ tbody tr.clickable:hover { background: #4a505d; outline: 1px solid var(--accent)
 @media (prefers-reduced-motion: no-preference) {
   .segmented button, .picker-button, .sidebar a, .icon-chevron { transition: background .15s, rotate .15s; }
 }
+td.fit { font-weight: 600; color: var(--muted); }
+td.fit-4, td.fit-3 { color: #3ddc84; }
+td.fit-2 { color: #f5c542; }

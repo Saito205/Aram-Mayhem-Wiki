@@ -206,6 +206,7 @@ export function rankAugments(list, augmentById, style) {
     if (x?.styles?.includes(style)) return 2;
     return x?.focus?.length ? 0 : 1;
   };
-  const usable = list.filter((a) => a.tier <= 3).map((a) => ({ ...a, fit: fit(a) }));
-  return [...usable.sort((a, b) => b.fit - a.fit || a.tier - b.tier || b.perf - a.perf), ...list.filter((a) => a.tier > 3)];
+  const all = list.map((a) => ({ ...a, fit: fit(a) }));
+  const rank = (rows) => rows.sort((a, b) => b.fit - a.fit || a.tier - b.tier || b.perf - a.perf);
+  return [...rank(all.filter((a) => a.tier <= 3)), ...rank(all.filter((a) => a.tier > 3))];
 }
