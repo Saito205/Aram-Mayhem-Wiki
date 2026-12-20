@@ -192,3 +192,20 @@ export function fullSkillOrder(order, priority) {
   for (const k of priority) while (left(k) > 0) out.push(k);
   return out;
 }
+
+/**
+ * Lõi gợi ý theo phong cách đang chọn: lõi tăng theo đúng chỉ số lên đầu, rồi lõi nhắc tới chỉ số đó,
+ * lõi tiện ích, cuối cùng là lõi tăng theo chỉ số khác. Chỉ xét lõi từ bậc B trở lên; cùng mức thì theo bậc.
+ */
+export function rankAugments(list, augmentById, style) {
+  if (!style) return list;
+  const fit = (a) => {
+    const x = augmentById.get(a.id);
+    if (x?.focus?.[0] === style) return x.focus.length === 1 ? 4 : 3;
+    if (x?.focus?.includes(style)) return 2.5;
+    if (x?.styles?.includes(style)) return 2;
+    return x?.focus?.length ? 0 : 1;
+  };
+  const usable = list.filter((a) => a.tier <= 3).map((a) => ({ ...a, fit: fit(a) }));
+  return [...usable.sort((a, b) => b.fit - a.fit || a.tier - b.tier || b.perf - a.perf), ...list.filter((a) => a.tier > 3)];
+}

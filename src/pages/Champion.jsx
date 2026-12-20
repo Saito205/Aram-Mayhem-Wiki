@@ -6,7 +6,7 @@ import { Picker } from '../components/Controls.jsx';
 import { AugmentIcon, Gold, ItemIcon, Rich, SpellIcon, Tier } from '../components/Game.jsx';
 import { Icon } from '../components/Icons.jsx';
 import Tooltip from '../components/Tooltip.jsx';
-import { availableStyles, buildPath, fullSkillOrder, suggestBuild } from '../lib/build.js';
+import { STYLES, availableStyles, buildPath, fullSkillOrder, rankAugments, suggestBuild } from '../lib/build.js';
 import { RARITIES, ROLES, championDetail, img, num, patchLabel, pct, rarityLabel, useTitle, useWiki } from '../lib/data.js';
 
 export default function Champion() {
@@ -99,8 +99,10 @@ function Hero({ champ, info, url, children }) {
   );
 }
 
-function BuildPanels({ champ, data, build, url }) {
+function BuildPanels({ champ, data, build, url, style }) {
   const { itemById, augmentById } = useWiki();
+  const styleLabel = STYLES.find(([id]) => id === style)?.[1];
+  const suggested = useMemo(() => rankAugments(data.augments, augmentById, style), [data, augmentById, style]);
   const note = build.derived
     ? 'Gợi ý tự suy ra từ chỉ số trang bị và lựa chọn của bạn, không phải thống kê.'
     : build.source
@@ -110,11 +112,12 @@ function BuildPanels({ champ, data, build, url }) {
     <>
       <div className="cols">
         <Panel title={`Lõi cho ${champ.name}`}>
+          {styleLabel && <p className="note center">Ưu tiên lõi hợp phong cách {styleLabel}.</p>}
           {RARITIES.map(([r, label]) => (
             <div key={r}>
               <h3 className={`r-${r}`}>{label}</h3>
               <div className="top-augments">
-                {data.augments.filter((a) => augmentById.get(a.id).rarity === r).slice(0, 3).map((a) => (
+                {suggested.filter((a) => augmentById.get(a.id).rarity === r).slice(0, 3).map((a) => (
                   <div key={a.id}>
                     <AugmentIcon id={a.id}>
                       <p><Link to={`/loi/${a.id}`}>{augmentById.get(a.id).name}</Link><small>Cấp độ: <Tier tier={a.tier} /></small></p>
@@ -249,7 +252,7 @@ function ChampionPage({ champ }) {
                 onClick={() => setAugmentIds((ids) => ids.filter((id) => id !== augment.id))}><Icon name="close" size={18} /></button>
             </section>
           ))}
-          <BuildPanels champ={champ} data={data} build={build} url={url} />
+          <BuildPanels champ={champ} data={data} build={build} url={url} style={style} />
         </>
       )}
     </>

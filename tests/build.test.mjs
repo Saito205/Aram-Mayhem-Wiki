@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { availableStyles, bootsOptions, buildPath, fullSkillOrder, itemTier, suggestBuild, rankStarters } from '../src/lib/build.js';
+import { availableStyles, bootsOptions, buildPath, fullSkillOrder, itemTier, suggestBuild, rankStarters, rankAugments } from '../src/lib/build.js';
 
 const item = (id, name, styles, extra = {}) => [id, { id, name, styles, price: 3000, from: [], into: [], tags: [], ...extra }];
 const items = new Map([
@@ -113,4 +113,11 @@ test('trang bị khởi đầu theo phong cách đang chọn', () => {
   const starters = [{ ids: [4, 1], pick: 50 }, { ids: [2, 4], pick: 7 }, { ids: [2, 3], pick: 3 }];
   assert.deepEqual(rankStarters(starters, items, ['hp']).map((s) => s.pick), [3, 7, 50]);
   assert.equal(rankStarters(starters, items, []), starters);
+});
+
+test('lõi gợi ý theo phong cách: lõi tăng theo chỉ số đó lên đầu, bỏ lõi bậc thấp', () => {
+  const byId = new Map([[1, { focus: ['ad'], styles: [] }], [2, { focus: [], styles: [] }], [3, { focus: ['ap'], styles: ['ap'] }], [4, { focus: ['ap'], styles: [] }]]);
+  const list = [{ id: 1, tier: 0, perf: 9 }, { id: 2, tier: 0, perf: 8 }, { id: 3, tier: 2, perf: 5 }, { id: 4, tier: 5, perf: 1 }];
+  assert.deepEqual(rankAugments(list, byId, 'ap').map((a) => a.id), [3, 2, 1, 4]);
+  assert.equal(rankAugments(list, byId, null), list);
 });
