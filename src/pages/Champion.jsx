@@ -205,7 +205,9 @@ function ChampionPage({ champ }) {
   const [augmentIds, setAugmentIds] = useState([]);
   useTitle(`${champ.name} — lõi và trang bị`);
 
-  const tierById = useMemo(() => new Map(data.augments.map((a) => [a.id, a.tier])), [data]);
+  // Bậc lõi đã chỉnh theo phong cách đang chọn, giống bảng lõi bên dưới.
+  const tierById = useMemo(() => new Map(rankAugments(data.augments, augmentById, style).map((a) => [a.id, a.tier])),
+    [data, augmentById, style]);
   const chosen = useMemo(() => augmentIds.map((id) => augmentById.get(id)).filter(Boolean), [augmentIds, augmentById]);
   const build = useMemo(() => suggestBuild(data, itemById, { style, augments: chosen }), [data, itemById, style, chosen]);
 

@@ -55,6 +55,19 @@ test('lối chơi chỉ hiện khi đủ món', () => {
   assert.deepEqual(availableStyles(champ, items).map((s) => s.id), ['crit', 'ap']);
 });
 
+test('lối chơi không tính món cùng nhóm hoặc chỉ có 1 trận', () => {
+  // Dominik và Lời Nhắc cùng nhóm Cung Xanh: chỉ mua được một món.
+  const lone = { ...champ, items: [one(3036, 50), one(3033, 40), one(3, 30), { ...one(4, 20), play: 1 }] };
+  assert.deepEqual(availableStyles(lone, items).map((s) => s.id), []);
+});
+
+test('tướng không dùng năng lượng không có lối chơi Năng lượng', () => {
+  const manaItems = new Map([...items, item(5, 'Mana Một', ['mana']), item(6, 'Mana Hai', ['mana'])]);
+  const c = { ...champ, items: [one(5, 50), one(6, 40)] };
+  assert.deepEqual(availableStyles({ ...c, info: { partype: 'Năng Lượng' } }, manaItems).map((s) => s.id), ['mana']);
+  assert.deepEqual(availableStyles({ ...c, info: { partype: 'Nộ' } }, manaItems).map((s) => s.id), []);
+});
+
 test('thứ tự mua liệt kê mảnh trước món hoàn chỉnh', () => {
   assert.deepEqual(buildPath([1], items).map((s) => s.id), [10, 10, 1]);
 });

@@ -64,6 +64,9 @@ export function bootsOptions(champ) {
   return merge(path ? [path.boots] : [], path?.games, champ.boots, path?.win, path ? 100 - path.boots.pick : 100);
 }
 
+/** Tướng dùng năng lượng (mana); không rõ thì coi như có. */
+const usesMana = (champ) => !champ.info || champ.info.partype === 'Năng Lượng';
+
 /** Món được nhắc tên trực tiếp trong lõi, ví dụ "Nâng Cấp Vô Cực Kiếm". */
 function namedItems(augment, items) {
   if (!augment) return [];
@@ -71,11 +74,15 @@ function namedItems(augment, items) {
   return [...items.values()].filter((it) => isFinished(it) && text.includes(it.name.toLowerCase())).map((it) => it.id);
 }
 
-/** Lối chơi có ít nhất 2 món hoàn chỉnh trong thống kê của tướng, kèm món tiêu biểu. */
+/**
+ * Lối chơi có ít nhất 2 món hoàn chỉnh mua cùng nhau được (không cùng nhóm, mỗi món từ 2 trận)
+ * trong thống kê của tướng, kèm món tiêu biểu. Ít hơn thì chọn lối chơi cũng không đổi được bộ đồ.
+ */
 export function availableStyles(champ, items) {
-  const pool = itemPool(champ, items);
-  return STYLES.flatMap(([id, label]) => {
-    const hits = pool.filter((e) => items.get(e.id).styles.includes(id));
+  const pool = itemPool(champ, items).filter((e) => e.games >= 2);
+  return STYLES.filter(([id]) => id !== 'mana' || usesMana(champ)).flatMap(([id, label]) => {
+    const hits = pool.filter((e) => items.get(e.id).styles.includes(id))
+      .filter((e, i, all) => !all.slice(0, i).some((p) => clash(p.id, e.id)));
     return hits.length >= 2 ? [{ id, label, item: hits[0].id }] : [];
   });
 }
@@ -92,8 +99,7 @@ export function suggestBuild(champ, items, { style = null, augment = null, augme
 
   // Chỉ số mà lõi tăng theo (ví dụ 75% AP) là bắt buộc; chỉ số lõi chỉ nhắc tới thì cộng điểm nhẹ.
   // Tướng không dùng năng lượng (mana) thì lõi tăng theo năng lượng không có tác dụng lên đồ.
-  const usesMana = !champ.info || champ.info.partype === 'Năng Lượng';
-  const focus = [...new Set(augments.flatMap((a) => a.focus ?? []))].filter((s) => s !== 'mana' || usesMana);
+  const focus = [...new Set(augments.flatMap((a) => a.focus ?? []))].filter((s) => s !== 'mana' || usesMana(champ));
   const fits = (id) => focus.filter((s) => items.get(id).styles.includes(s)).length;
   const weight = (id) => {
     const fit = augments.reduce((n, a) => n + Math.min(a.styles.filter((s) => items.get(id).styles.includes(s)).length, 2), 0);
