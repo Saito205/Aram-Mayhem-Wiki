@@ -3,11 +3,11 @@ import { Link, useParams } from 'react-router-dom';
 import AugmentPicker from '../components/AugmentPicker.jsx';
 import AugmentTable from '../components/AugmentTable.jsx';
 import { Picker } from '../components/Controls.jsx';
-import { AugmentIcon, Gold, ItemIcon, Rich, SpellIcon, Tier } from '../components/Game.jsx';
+import { AugmentIcon, AugmentTip, Gold, ItemIcon, Rich, SpellIcon, Tier } from '../components/Game.jsx';
 import { Icon } from '../components/Icons.jsx';
 import Tooltip from '../components/Tooltip.jsx';
 import { STYLES, availableStyles, buildPath, fullSkillOrder, rankAugments, suggestBuild } from '../lib/build.js';
-import { RARITIES, ROLES, championDetail, img, num, patchLabel, pct, rarityLabel, useTitle, useWiki } from '../lib/data.js';
+import { RARITIES, ROLES, championDetail, img, num, pct, rarityLabel, useTitle, useWiki } from '../lib/data.js';
 
 export default function Champion() {
   const { key } = useParams();
@@ -24,7 +24,7 @@ export default function Champion() {
   return <ChampionPage key={key} champ={champ} />;
 }
 
-const Panel = ({ title, children }) => <section className="panel"><h2>{title}</h2>{children}</section>;
+const Panel = ({ title, className = '', children }) => <section className={`panel ${className}`}><h2>{title}</h2>{children}</section>;
 const Empty = () => <p className="muted center">Nguồn chưa có đủ trận để thống kê.</p>;
 
 /** Hàng trang bị kèm bậc; món đầu là món trong bộ đồ đứng đầu. */
@@ -32,7 +32,6 @@ function TierRow({ entries }) {
   if (!entries.length) return <Empty />;
   return (
     <div className="tier-items">
-      {entries.some((e) => e.tier !== undefined) && <span className="muted">Bậc</span>}
       {entries.map((e, i) => (
         <div key={e.id}>
           <span className={`group ${i === 0 ? 'on' : ''}`}><ItemIcon id={e.id} size={48} stat={e.games ? e : null} /></span>
@@ -51,51 +50,94 @@ function SkillGrid({ skills, info, url }) {
     <>
       <div className="skill-wrap">
         <div className="skill-grid" role="img" aria-label={`Thứ tự cộng kỹ năng từ cấp 1: ${order.join(', ')}`}
-          style={{ gridTemplateColumns: `26px repeat(${order.length}, minmax(21px, 1fr))` }}>
-          <span />
-          {order.map((_, i) => <span key={i} className="lv">{i + 1}</span>)}
+          style={{ gridTemplateColumns: `30px repeat(${order.length}, minmax(22px, 1fr))` }}>
           {['Q', 'W', 'E', 'R'].flatMap((k, row) => [
-            info ? <img key={k} src={url.spell(info.spells[row].image)} alt="" width="22" height="22" /> : <b key={k}>{k}</b>,
-            ...order.map((o, i) => <span key={k + i} className={o === k ? `sk sk-${k}` : 'sk'}>{o === k ? k : ''}</span>),
+            info ? <img key={k} src={url.spell(info.spells[row].image)} alt="" width="26" height="26" /> : <b key={k} className={`t-${k}`}>{k}</b>,
+            ...order.map((o, i) => <span key={k + i} className={o === k ? `sk sk-${k}` : 'sk'}>{o === k ? i + 1 : ''}</span>),
           ])}
         </div>
       </div>
       <p className="priority">
-        Ưu tiên {main.ids.map((k, i) => <span key={k}>{i > 0 && ' > '}<b className={`t-${k}`}>{k}</b></span>)}
-        <small className="muted"> · chọn {pct(main.pick)}, {num(main.play)} trận</small>
+        <span className="label">Ưu tiên</span>
+        {main.ids.map((k, i) => <span key={k}>{i > 0 && <i aria-hidden="true">›</i>}<b className={`key t-${k}`}>{k}</b></span>)}
+        <small className="muted">· chọn {pct(main.pick)}, {num(main.play)} trận</small>
       </p>
     </>
   );
 }
 
+/** Vết nứt băng trang trí trên ảnh tướng. */
+const Cracks = () => (
+  <svg className="cracks" viewBox="0 0 1440 600" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M700 0 L760 120 L730 190 L820 300 L800 360 L900 470 L880 600" />
+    <path d="M760 120 L860 150 L940 110" /><path d="M820 300 L930 290 L1010 330 L1120 310" /><path d="M800 360 L700 420 L640 410" />
+  </svg>
+);
+
 function Hero({ champ, info, url, children }) {
-  const { meta } = useWiki();
   const abilities = info ? [
     { ...info.passive, key: 'P', src: url.passive(info.passive.image) },
     ...info.spells.map((s) => ({ ...s, src: url.spell(s.image) })),
   ] : [];
   return (
     <section className="hero" style={{ '--splash': `url("${url.splash(champ.image)}")` }}>
-      <div className="hero-top">
-        <img className={`portrait edge-${champ.tier}`} src={url.champion(champ.image)} alt="" width="112" height="112" />
-        <div>
-          <h1>{champ.name} ARAM: Hỗn Loạn</h1>
-          <p className="muted">{champ.title} · {champ.tags.map((t) => ROLES[t] ?? t).join(', ')}</p>
-          <div className="abilities">
-            <span className="chip">Bản vá {patchLabel(meta.patch)}</span>
+      <div className="hero-bg" aria-hidden="true"><Cracks /></div>
+      <span className="hero-cut" aria-hidden="true" />
+      <div className="hero-body">
+        <p className="eyebrow">{champ.title} · {champ.tags.map((t) => ROLES[t] ?? t).join(', ')}</p>
+        <h1>{champ.name}<span className="sr-only"> ARAM: Hỗn Loạn</span></h1>
+        <div className="hero-meta">
+          <span className="stamp-lg"><Tier tier={champ.tier} /></span>
+          <span className="rank"><small>Hạng</small><b>#{champ.rank}</b></span>
+          {abilities.length > 0 && <span className="divider" aria-hidden="true" />}
+          <span className="abilities">
             {abilities.map((s) => (
               <Tooltip key={s.key} content={<><strong>{s.name}</strong> <span className="muted">[{s.key === 'P' ? 'Nội tại' : s.key}]</span><p><Rich text={s.desc} /></p></>}>
-                <span className="ability" tabIndex={0} role="img" aria-label={s.name}>
-                  <img src={s.src} alt="" width="38" height="38" /><small>{s.key}</small>
+                <span className={`ability ${s.key === 'R' ? 'ult' : ''}`} tabIndex={0} role="img" aria-label={s.name}>
+                  <img src={s.src} alt="" width="40" height="40" /><small>{s.key}</small>
                 </span>
               </Tooltip>
             ))}
-          </div>
+          </span>
         </div>
+        {children}
       </div>
-      {children}
-      <p className="hero-foot"><span>Cấp độ: <Tier tier={champ.tier} /></span><span>Hạng <b>{champ.rank}</b></span></p>
     </section>
+  );
+}
+
+/** Lá bài lõi: lá mạnh nhất của một độ hiếm. */
+function AugmentCard({ entry }) {
+  const a = useWiki().augmentById.get(entry.id);
+  return (
+    <AugmentTip id={a.id} className={`aug-card r-${a.rarity}`}>
+      <Link to={`/loi/${a.id}`} className="aug-card-face">
+        <span className="ring"><img src={a.icon} alt="" width="60" height="60" loading="lazy" /></span>
+        <b>{a.name}</b>
+        <small className={`r-${a.rarity}`}>{rarityLabel(a.rarity)}</small>
+        <Tier tier={entry.tier} />
+      </Link>
+    </AugmentTip>
+  );
+}
+
+/** Thứ tự lên đồ vẽ như cây cầu: mỗi món là một trụ, 3 món đầu là cốt lõi. */
+function Bridge({ order }) {
+  const { itemById } = useWiki();
+  return (
+    <div className="bridge">
+      <ol>
+        {order.map((id, i) => (
+          <li key={id} className={i < 3 ? 'core' : undefined}>
+            <small className="step">{String(i + 1).padStart(2, '0')}</small>
+            <ItemIcon id={id} size={56} />
+            <span className="name">{itemById.get(id).name}</span>
+            <Gold value={itemById.get(id).price} />
+          </li>
+        ))}
+      </ol>
+      <p className="bridge-legend"><span className="core-label">Cốt lõi</span><span>Tiếp theo</span></p>
+    </div>
   );
 }
 
@@ -103,6 +145,7 @@ function BuildPanels({ champ, data, build, url, style }) {
   const { itemById, augmentById } = useWiki();
   const styleLabel = STYLES.find(([id]) => id === style)?.[1];
   const suggested = useMemo(() => rankAugments(data.augments, augmentById, style), [data, augmentById, style]);
+  const byRarity = RARITIES.map(([r, label]) => [r, label, suggested.filter((a) => augmentById.get(a.id).rarity === r).slice(0, 3)]);
   const note = build.derived
     ? 'Gợi ý tự suy ra từ chỉ số trang bị và lựa chọn của bạn, không phải thống kê.'
     : build.source
@@ -110,67 +153,72 @@ function BuildPanels({ champ, data, build, url, style }) {
       : 'Ghép theo tỉ lệ chọn từng món, vì chưa có bộ đồ nào đủ 5 trận.';
   return (
     <>
-      <div className="cols">
+      {styleLabel && <p className="note style-note">Bậc lõi đã chỉnh theo phong cách {styleLabel}: lõi tăng theo {styleLabel} được nâng bậc, lõi theo chỉ số khác bị hạ bậc.</p>}
+      <div className="cols aug-cols">
+        <Panel title="Ván bài lõi" className="hand-panel">
+          <p className="muted">Lá mạnh nhất mỗi độ hiếm cho {champ.name}.</p>
+          <div className="hand">
+            {byRarity.filter(([, , list]) => list.length).map(([r, , list]) => <AugmentCard key={r} entry={list[0]} />)}
+          </div>
+        </Panel>
         <Panel title={`Lõi cho ${champ.name}`}>
-          {styleLabel && <p className="note center">Bậc lõi đã chỉnh theo phong cách {styleLabel}: lõi tăng theo {styleLabel} được nâng bậc, lõi theo chỉ số khác bị hạ bậc.</p>}
-          {RARITIES.map(([r, label]) => (
-            <div key={r}>
+          {byRarity.map(([r, label, list]) => (
+            <div key={r} className="aug-group">
               <h3 className={`r-${r}`}>{label}</h3>
-              <div className="top-augments">
-                {suggested.filter((a) => augmentById.get(a.id).rarity === r).slice(0, 3).map((a) => (
-                  <div key={a.id}>
-                    <AugmentIcon id={a.id}>
-                      <p><Link to={`/loi/${a.id}`}>{augmentById.get(a.id).name}</Link><small>Cấp độ: <Tier tier={a.tier} /></small></p>
-                    </AugmentIcon>
-                  </div>
-                ))}
-              </div>
+              {list.length ? list.map((a) => (
+                <div key={a.id} className="aug-row">
+                  <AugmentIcon id={a.id} size={36}>
+                    <Link to={`/loi/${a.id}`}>{augmentById.get(a.id).name}</Link>
+                  </AugmentIcon>
+                  <Tier tier={a.tier} />
+                </div>
+              )) : <p className="muted">Chưa có thống kê.</p>}
             </div>
           ))}
         </Panel>
-        <div className="stack">
-          <Panel title="Phép bổ trợ">
-            {data.spells.length ? (
-              <div className="pairs">
-                {data.spells.map((p, i) => (
-                  <span key={p.join()} className={`group ${i === 0 ? 'on' : ''}`}>{p.map((s) => <SpellIcon key={s} id={s} />)}</span>
-                ))}
-              </div>
-            ) : <Empty />}
-          </Panel>
-          <Panel title="Trang bị khởi đầu">
-            {build.starters.length ? (
-              <div className="pairs">
-                {build.starters.slice(0, 3).map((s, i) => (
-                  <span key={i} className="with-caption">
-                    <span className={`group ${i === 0 ? 'on' : ''}`}>
-                      {[...new Set(s.ids)].map((id) => <ItemIcon key={id} id={id} count={s.ids.filter((x) => x === id).length} />)}
-                    </span>
-                    <small>{pct(s.pick)} · {num(s.play)} trận</small>
-                  </span>
-                ))}
-              </div>
-            ) : <Empty />}
-          </Panel>
-        </div>
-        <Panel title="Thứ tự kỹ năng"><SkillGrid skills={data.skills} info={data.info} url={url} /></Panel>
-        <Panel title="Bộ trang bị">
-          {build.order.length ? (
-            <>
-              <div className="full-build">
-                <div><small>Cốt lõi</small><span className="group on">{build.core.map((id) => <ItemIcon key={id} id={id} />)}</span></div>
-                {build.rest.length > 0 && <div><small>Tiếp theo</small><span className="group">{build.rest.map((id) => <ItemIcon key={id} id={id} />)}</span></div>}
-              </div>
-              <p className="note">Tổng <Gold value={build.order.reduce((n, id) => n + itemById.get(id).price, 0)} />. {note}</p>
-            </>
+      </div>
+      <Panel title="Cây cầu lên đồ" className="bridge-panel">
+        {build.order.length ? (
+          <>
+            <div className="bridge-head">
+              <p className="muted">{note}</p>
+              <span className="total"><small>Tổng</small><Gold value={build.order.reduce((n, id) => n + itemById.get(id).price, 0)} /></span>
+            </div>
+            <Bridge order={build.order} />
+          </>
+        ) : <Empty />}
+      </Panel>
+      <div className="cols three">
+        <Panel title="Phép bổ trợ">
+          {data.spells.length ? (
+            <div className="pairs">
+              {data.spells.map((p, i) => (
+                <span key={p.join()} className={`group ${i === 0 ? 'on' : ''}`}>{p.map((s) => <SpellIcon key={s} id={s} />)}</span>
+              ))}
+            </div>
           ) : <Empty />}
         </Panel>
+        <Panel title="Khởi đầu">
+          {build.starters.length ? (
+            <div className="pairs">
+              {build.starters.slice(0, 3).map((s, i) => (
+                <span key={i} className="with-caption">
+                  <span className={`group ${i === 0 ? 'on' : ''}`}>
+                    {[...new Set(s.ids)].map((id) => <ItemIcon key={id} id={id} count={s.ids.filter((x) => x === id).length} />)}
+                  </span>
+                  <small>{pct(s.pick)} · {num(s.play)} trận</small>
+                </span>
+              ))}
+            </div>
+          ) : <Empty />}
+        </Panel>
+        <Panel title="Thứ tự kỹ năng"><SkillGrid skills={data.skills} info={data.info} url={url} /></Panel>
       </div>
       <Panel title="Thứ tự xây dựng vật phẩm">
         {build.order.length ? (
           <ol className="path">
             {buildPath(build.order, itemById).map((s, i) => (
-              <li key={i}><ItemIcon id={s.id} size={s.done ? 48 : 42} highlight={s.done} />{s.done && <Gold value={itemById.get(s.id).price} />}</li>
+              <li key={i}><ItemIcon id={s.id} size={s.done ? 48 : 40} highlight={s.done} />{s.done && <Gold value={itemById.get(s.id).price} />}</li>
             ))}
           </ol>
         ) : <Empty />}
@@ -191,7 +239,10 @@ function BuildPanels({ champ, data, build, url, style }) {
         Bậc trang bị do wiki tính từ tỉ lệ chọn và tỉ lệ thắng; rê chuột vào từng món để xem số liệu.
         {data.path && <> Nguồn: <a href={data.path.url} target="_blank">MetaBot.GG</a>, {num(data.path.games)} trận trong 30 ngày.</>}
       </p>
-      <Panel title={`Tất cả lõi của ${champ.name}`}><AugmentTable rows={suggested} /></Panel>
+      <Panel title={`Tất cả lõi của ${champ.name}`}>
+        <p className="muted panel-sub">{suggested.length} lõi · lướt trong bảng để xem hết · bậc đổi theo phong cách đang chọn</p>
+        <AugmentTable rows={suggested} />
+      </Panel>
     </>
   );
 }
@@ -226,11 +277,12 @@ function ChampionPage({ champ }) {
       <Hero champ={champ} info={data.info} url={url}>
         <div className="hero-pickers">
           <div>
-            <p className="field-label">Phong cách xây dựng trang bị:</p>
-            <Picker label="Phong cách xây dựng trang bị" value={style} onChange={setStyle} options={styleOptions} />
+            <p className="field-label">Phong cách xây dựng</p>
+            <Picker label="Phong cách xây dựng trang bị" value={style} onChange={setStyle} options={styleOptions}
+              hint={`${styleOptions.length} phong cách`} />
           </div>
           <div>
-            <p className="field-label">Lõi đang có:</p>
+            <p className="field-label">Lõi đang có</p>
             <AugmentPicker label="Lõi đang có" augments={augmentOptions} value={augmentIds} onChange={setAugmentIds} />
           </div>
         </div>
@@ -243,13 +295,13 @@ function ChampionPage({ champ }) {
       {tab === 'info' ? <Info info={data.info} url={url} /> : (
         <>
           {chosen.map((augment) => (
-            <section key={augment.id} className="panel chosen">
+            <section key={augment.id} className={`panel chosen r-${augment.rarity}`}>
               <AugmentIcon id={augment.id} size={56} />
               <div>
-                <h2>{augment.name} <small className={`r-${augment.rarity}`}>{rarityLabel(augment.rarity)}</small></h2>
+                <h3>{augment.name} <small className={`r-${augment.rarity}`}>{rarityLabel(augment.rarity)}</small></h3>
                 <p><Rich text={augment.desc} /></p>
               </div>
-              <p>Với {champ.name}: <Tier tier={tierById.get(augment.id)} /></p>
+              <p className="chosen-tier">Với {champ.name} <Tier tier={tierById.get(augment.id)} /></p>
               <button type="button" className="remove" aria-label={`Bỏ lõi ${augment.name}`} title="Bỏ lõi này"
                 onClick={() => setAugmentIds((ids) => ids.filter((id) => id !== augment.id))}><Icon name="close" size={18} /></button>
             </section>
@@ -282,7 +334,7 @@ function Info({ info, url }) {
             <li key={s.key}>
               <img src={url.spell(s.image)} alt="" width="52" height="52" />
               <div>
-                <h3>{s.name} <small className={`t-${s.key}`}>{s.key}</small></h3>
+                <h3>{s.name} <small className={`key t-${s.key}`}>{s.key}</small></h3>
                 <p className="muted">Hồi chiêu {s.cooldown}s · Tiêu hao {s.cost}{Number(s.range) < 20000 && ` · Tầm ${s.range}`}</p>
                 <p><Rich text={s.desc} /></p>
               </div>

@@ -89,23 +89,25 @@ export default function Layout({ children }) {
     <WikiContext value={wiki}>
       <a className="skip" href="#main">Bỏ qua điều hướng</a>
       <header className="topbar">
-        <Link to="/" className="logo" aria-label="ARAM Wiki, về trang chủ">
-          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="36" height="36" /><span><b>ARAM</b> Wiki</span>
+        <Link to="/" className="logo" aria-label="ARAM Hỗn Loạn Wiki, về trang chủ">
+          <span>ARAM</span><i aria-hidden="true">/</i><b>HỖN LOẠN</b>
         </Link>
+        <nav className="nav" aria-label="Chính">
+          {NAV.map(([to, icon, label]) => (
+            <Link key={to} to={to} className={section === to || (to === '/' && section === '/tuong') ? 'active' : undefined}>
+              <Icon name={icon} size={22} /><span>{label}</span>
+            </Link>
+          ))}
+        </nav>
         <GlobalSearch wiki={wiki} />
-        <p className="patch"><b>ARAM: Hỗn Loạn • Bản vá {patchLabel(wiki.meta.patch)}</b><br />
-          <i>Cập nhật {new Date(wiki.meta.updatedAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</i></p>
+        <p className="patch" title={`Cập nhật ${new Date(wiki.meta.updatedAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}`}>
+          <i aria-hidden="true" />Bản vá {patchLabel(wiki.meta.patch)}
+        </p>
       </header>
-      <nav className="sidebar" aria-label="Chính">
-        {NAV.map(([to, icon, label]) => (
-          <Link key={to} to={to} className={section === to || (to === '/' && section === '/tuong') ? 'active' : undefined}>
-            <Icon name={icon} size={28} /><span>{label}</span>
-          </Link>
-        ))}
-      </nav>
       <main id="main">{children}</main>
       <footer>
-        <p>Thống kê từ OP.GG, riêng trang bị từ <a href="https://metabot.gg/en/league/aram-mayhem">MetaBot.GG</a>; tên, mô tả và hình từ Riot Data Dragon và CommunityDragon. Giao diện lấy cảm hứng từ METAsrc.</p>
+        <p>Thống kê từ OP.GG, riêng trang bị từ <a href="https://metabot.gg/en/league/aram-mayhem">MetaBot.GG</a>; tên, mô tả và hình từ Riot Data Dragon và CommunityDragon.</p>
+        <p>Dữ liệu cập nhật {new Date(wiki.meta.updatedAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}.</p>
         <p>Wiki cá nhân, không thuộc và không được Riot Games bảo trợ.</p>
       </footer>
     </WikiContext>

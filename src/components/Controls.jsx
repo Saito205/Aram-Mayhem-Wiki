@@ -21,7 +21,7 @@ export const SearchBox = ({ value, onChange, placeholder }) => (
 );
 
 /** Ô chọn có hình, tìm kiếm và điều khiển được bằng bàn phím. options: [{ id, label, icon }] */
-export function Picker({ label, value, onChange, options, searchable = false }) {
+export function Picker({ label, value, onChange, options, searchable = false, hint = null }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -79,6 +79,7 @@ export function Picker({ label, value, onChange, options, searchable = false }) 
         aria-label={`${label}: ${current.label}`} onClick={() => (open ? close() : show())}>
         {current.icon && <img src={current.icon} alt="" width="28" height="28" />}
         <span>{current.label}</span>
+        {hint && <small className="hint">{hint}</small>}
         <Icon name="chevron" />
       </button>
       {open && (

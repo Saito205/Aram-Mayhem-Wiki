@@ -13,11 +13,14 @@ export default function Augments() {
 
   return (
     <>
-      <section className="panel page-head">
-        <h1>Lõi ARAM: Hỗn Loạn</h1>
-        <p className="muted">{augments.length} lõi, xếp bậc chung cho toàn chế độ. Bấm vào một lõi để xem mô tả và tướng hợp nhất.</p>
+      <section className="page-hero compact">
+        <div className="page-title">
+          <p className="eyebrow">Lõi trong bản vá · theo tệp game của Riot</p>
+          <h1>Bộ bài Hỗn Loạn<span className="sr-only"> — lõi ARAM: Hỗn Loạn</span></h1>
+          <p className="muted">{augments.length} lõi, xếp bậc chung cho toàn chế độ. Rê chuột vào lá bài để xem số thật, bấm để xem tướng hợp nhất.</p>
+        </div>
       </section>
-      <section className="panel"><AugmentTable rows={augments} tall /></section>
+      <section className="panel"><AugmentTable rows={augments} tall defaultView="grid" /></section>
       {a && (
         <Drawer key={a.id} label={a.name} onClose={() => navigate('/loi')}>
           <header className="detail-head">

@@ -12,10 +12,10 @@ const compare = {
 };
 
 /** rows: [{ id, tier, perf, pop }], bậc tính theo một tướng hoặc toàn chế độ. */
-export default function AugmentTable({ rows, tall = false }) {
+export default function AugmentTable({ rows, tall = false, defaultView = 'table' }) {
   const { augmentById } = useWiki();
   const navigate = useNavigate();
-  const [view, setView] = useState('table');
+  const [view, setView] = useState(defaultView);
   const [rarity, setRarity] = useState('all');
   const [picked, setPicked] = useState([]);
   const [sort, setSort] = useState({ by: 'tier', dir: 1 });
@@ -45,9 +45,10 @@ export default function AugmentTable({ rows, tall = false }) {
       {shown.length > 0 && view === 'grid' && (
         <div className="augment-cards">
           {shown.map((a) => (
-            <article key={a.id}>
-              <AugmentIcon id={a.id} size={48} />
-              <div><h3>{a.name} <Tier tier={a.tier} /></h3><p><Rich text={a.desc} /></p></div>
+            <article key={a.id} className={`card-${a.rarity}`}>
+              <AugmentIcon id={a.id} size={56} />
+              <div><h3>{a.name}</h3><p><Rich text={a.desc} /></p></div>
+              <Tier tier={a.tier} />
             </article>
           ))}
         </div>

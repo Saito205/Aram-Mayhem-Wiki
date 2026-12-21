@@ -53,7 +53,7 @@ export default function AugmentPicker({ label, augments, value, onChange }) {
     e.preventDefault();
   };
 
-  const summary = picked.length === 0 ? 'Chọn lối chơi tăng cường'
+  const summary = picked.length === 0 ? '+ Thêm lõi bạn vừa nhận'
     : picked.length === 1 ? picked[0].name : `${picked.length} lõi: ${picked.map((a) => a.name).join(', ')}`;
 
   return (
