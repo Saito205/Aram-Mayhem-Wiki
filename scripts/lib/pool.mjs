@@ -13,6 +13,9 @@ export function activeAugmentIds(modeData) {
     .map((e) => e.AugmentPlatformId));
 }
 
-/** Lõi có trong bản hiện tại và có người dùng. activeIds = null khi không đọc được tệp game. */
+/**
+ * Lõi có trong bản hiện tại: theo tệp game, kể cả lõi chưa ai chọn (OP.GG ghi phổ biến 0).
+ * activeIds = null khi không đọc được tệp game, lúc đó đành coi lõi không ai dùng là lõi cũ.
+ */
 export const isCurrent = (augment, activeIds) =>
-  augment.popular > 0 && !PLACEHOLDERS.has(augment.key) && (!activeIds || activeIds.has(augment.id));
+  !PLACEHOLDERS.has(augment.key) && (activeIds ? activeIds.has(augment.id) : augment.popular > 0);

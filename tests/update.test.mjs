@@ -62,8 +62,9 @@ test('chỉ giữ lõi có trong bản hiện tại', () => {
   data.a2.AugmentNameId = 'GoH_PentakillAug_Generic';
   const ids = activeAugmentIds(data);
   const keep = (id, popular = 1, key = 'x') => isCurrent({ id, popular, key }, ids);
-  assert.deepEqual([keep(0), keep(1), keep(2), keep(999), keep(3, 0)], [true, false, false, false, false]);
+  assert.deepEqual([keep(0), keep(1), keep(2), keep(999), keep(3, 0)], [true, false, false, false, true]);
   assert.equal(isCurrent({ id: 999, popular: 1, key: 'x' }, null), true);
+  assert.equal(isCurrent({ id: 999, popular: 0, key: 'x' }, null), false);
   assert.throws(() => activeAugmentIds({}), /chỉ có 0 lõi/);
 });
 
