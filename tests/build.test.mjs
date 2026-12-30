@@ -110,6 +110,23 @@ test('ô 4–6 bắt đầu bằng món trong bộ đồ và không gợi ý mó
   assert.ok(!slots[2].options.some((o) => o.id === 3033), 'không gợi ý Lời Nhắc khi đã có Dominik');
 });
 
+test('MetaBot kiểu mới: 3 món cốt lõi, rồi món thứ 4 và món 5–6 của những người đó', () => {
+  const evolved = new Map([...items, item(7, 'Đã Tiến Hóa', ['ap'], { special: 4 })]);
+  const c = {
+    ...champ, items: [...champ.items.filter((e) => e.ids[0] !== 4), one(7, 80)],
+    path: { url: 'x', win: 50, games: 900, core: [4, 3, 3036], coreGames: 100, boots: { id: 9, pick: 60 },
+      fourth: [{ id: 3033, pick: 60 }, { id: 2, pick: 30 }], late: [{ id: 2, pick: 50 }, { id: 1, pick: 20 }] },
+  };
+  const b = suggestBuild(c, evolved);
+  assert.deepEqual(b.order, [4, 9, 3, 3036, 2, 1]);
+  assert.equal(b.coreSize, 4);
+  assert.deepEqual(b.source, { name: 'MetaBot.GG', ids: [4, 3, 3036], games: 100 });
+  // OP.GG ghi món đã tiến hóa: số liệu được gắn cho món mua ở cửa hàng, không gợi ý món tiến hóa.
+  assert.ok(!suggestBuild(c, evolved, { style: 'ap' }).order.includes(7));
+  assert.equal(suggestBuild(c, evolved, { style: 'ap' }).order[0], 4);
+  assert.equal(suggestBuild(c, evolved, { style: 'ap' }).coreSize, 3);
+});
+
 test('bậc trang bị tăng theo tỉ lệ chọn, ít trận thì tỉ lệ thắng gần như không tính', () => {
   assert.equal(itemTier({ pick: 60, win: 50, games: 900 }, 50), 0);
   assert.equal(itemTier({ pick: 1, win: 50, games: 900 }, 50), 5);

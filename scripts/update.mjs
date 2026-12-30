@@ -149,7 +149,8 @@ async function main() {
     for (const list of [d.builds, d.starters, d.boots, d.items]) {
       for (const e of list) for (const item of e.ids) if (!used.has(item)) used.set(item, []);
     }
-    for (const e of d.path ? [...d.path.items, d.path.boots] : []) if (!used.has(e.id)) used.set(e.id, []);
+    const guide = d.path ? [...(d.path.items ?? [...d.path.core.map((item) => ({ id: item })), ...d.path.fourth, ...d.path.late]), d.path.boots] : [];
+    for (const e of guide) if (!used.has(e.id)) used.set(e.id, []);
     for (const e of [...d.items, ...d.boots]) used.get(e.ids[0]).push({ id, pick: e.pick, play: e.play, win: e.win });
   }
   const isClassic = (id) => id >= 770000 && id < 780000; // trang bị của chế độ Cổ điển

@@ -106,7 +106,7 @@ export default function Layout({ children }) {
       </header>
       <main id="main">{children}</main>
       <footer>
-        <p>Thống kê từ OP.GG, riêng trang bị từ <a href="https://metabot.gg/en/league/aram-mayhem">MetaBot.GG</a>; tên, mô tả và hình từ Riot Data Dragon và CommunityDragon.</p>
+        <p>Thống kê từ OP.GG, bộ đồ cốt lõi từ <a href="https://metabot.gg/en/league/aram-mayhem">MetaBot.GG</a>; tên, mô tả và hình từ Riot Data Dragon và CommunityDragon.</p>
         <p>Dữ liệu cập nhật {new Date(wiki.meta.updatedAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}.</p>
         <p>Wiki cá nhân, không thuộc và không được Riot Games bảo trợ.</p>
       </footer>

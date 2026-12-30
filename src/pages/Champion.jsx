@@ -121,14 +121,14 @@ function AugmentCard({ entry }) {
   );
 }
 
-/** Thứ tự lên đồ vẽ như cây cầu: mỗi món là một trụ, 3 món đầu là cốt lõi. */
-function Bridge({ order }) {
+/** Thứ tự lên đồ vẽ như cây cầu: mỗi món là một trụ, coreSize món đầu là cốt lõi. */
+function Bridge({ order, coreSize }) {
   const { itemById } = useWiki();
   return (
     <div className="bridge">
       <ol>
         {order.map((id, i) => (
-          <li key={id} className={i < 3 ? 'core' : undefined}>
+          <li key={id} className={i < coreSize ? 'core' : undefined}>
             <small className="step">{String(i + 1).padStart(2, '0')}</small>
             <ItemIcon id={id} size={56} />
             <span className="name">{itemById.get(id).name}</span>
@@ -136,7 +136,7 @@ function Bridge({ order }) {
           </li>
         ))}
       </ol>
-      <p className="bridge-legend"><span className="core-label">Cốt lõi</span><span>Tiếp theo</span></p>
+      <p className="bridge-legend" style={{ gridTemplateColumns: `${coreSize}fr ${Math.max(1, order.length - coreSize)}fr` }}><span className="core-label">Cốt lõi</span><span>Tiếp theo</span></p>
     </div>
   );
 }
@@ -149,7 +149,9 @@ function BuildPanels({ champ, data, build, url, style }) {
   const note = build.derived
     ? 'Gợi ý tự suy ra từ chỉ số trang bị và lựa chọn của bạn, không phải thống kê.'
     : build.source
-      ? `Cốt lõi theo hai món lên đầu phổ biến nhất trên ${build.source.name} (${num(build.source.games)} trận), phần còn lại theo tỉ lệ chọn từng món.`
+      ? build.coreSize === 4
+        ? `Cốt lõi là bộ 3 món được lên nhiều nhất trên ${build.source.name} (${num(build.source.games)} trận), các món sau theo lựa chọn của chính những người đó.`
+        : `Cốt lõi theo hai món lên đầu phổ biến nhất trên ${build.source.name} (${num(build.source.games)} trận), phần còn lại theo tỉ lệ chọn từng món.`
       : 'Ghép theo tỉ lệ chọn từng món, vì chưa có bộ đồ nào đủ 5 trận.';
   return (
     <>
@@ -184,7 +186,7 @@ function BuildPanels({ champ, data, build, url, style }) {
               <p className="muted">{note}</p>
               <span className="total"><small>Tổng</small><Gold value={build.order.reduce((n, id) => n + itemById.get(id).price, 0)} /></span>
             </div>
-            <Bridge order={build.order} />
+            <Bridge order={build.order} coreSize={build.coreSize} />
           </>
         ) : <Empty />}
       </Panel>
@@ -237,7 +239,7 @@ function BuildPanels({ champ, data, build, url, style }) {
       </div>
       <p className="note source">
         Bậc trang bị do wiki tính từ tỉ lệ chọn và tỉ lệ thắng; rê chuột vào từng món để xem số liệu.
-        {data.path && <> Nguồn: <a href={data.path.url} target="_blank">MetaBot.GG</a>, {num(data.path.games)} trận trong 30 ngày.</>}
+        {data.path && <> Số liệu từng món từ OP.GG, bộ đồ cốt lõi từ <a href={data.path.url} target="_blank">MetaBot.GG</a>, {num(data.path.games)} trận trong 30 ngày.</>}
       </p>
       <Panel title={`Tất cả lõi của ${champ.name}`}>
         <p className="muted panel-sub">{suggested.length} lõi · lướt trong bảng để xem hết · bậc đổi theo phong cách đang chọn</p>

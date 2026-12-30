@@ -80,6 +80,19 @@ test('đọc phần trang bị của MetaBot', () => {
   assert.equal(parseBuildPath('<html></html>', 'u'), null);
 });
 
+test('đọc phần trang bị kiểu mới của MetaBot', () => {
+  const img = (id) => `<img src="/api/image?src=x%2Fimg%2Fitem%2F${id}.png&amp;w=96&amp;q=75"/>`;
+  const step = (id, more = '') => `<li><span>x</span>${img(id)}<a>Tên</a>${more}</li>`;
+  const next = (id, pick) => `<li>${img(id)}<a>Tên</a><small>${pick}<!-- -->% of players</small></li>`;
+  const core = `<h2>x</h2><p>31.6<!-- -->% of three-item builds · <!-- -->1,107<!-- --> games</p><ol>${step(1)}${step(2)}${step(3, '<small>Done by 11 min</small>')}${step(4, '<small>built in 43.1%</small>')}</ol>`;
+  const page = (body) => `<p>winning 49.3% of 4,434 games</p><section id="mayhem-build">${core}${body}</section>`;
+  const base = { url: 'u', win: 49.3, games: 4434, core: [1, 2, 3], coreGames: 1107, boots: { id: 4, pick: 43.1 } };
+  assert.deepEqual(parseBuildPath(page(`<h3>4th item</h3><ul>${next(5, 33)}${next(6, 25.8)}</ul><h3>5th and 6th item</h3><ul>${next(6, 42.6)}</ul><h3>Other X builds</h3><ol><li>${img(1)}${img(9)}38.1%</li></ol>`), 'u'),
+    { ...base, fourth: [{ id: 5, pick: 33 }, { id: 6, pick: 25.8 }], late: [{ id: 6, pick: 42.6 }] });
+  // Tướng ít trận chỉ có bộ cốt lõi.
+  assert.deepEqual(parseBuildPath(page(''), 'u'), { ...base, fourth: [], late: [] });
+});
+
 test('lõi cần lên đồ gì', async () => {
   const { augmentFocus } = await import('../scripts/lib/styles.mjs');
   assert.deepEqual(augmentFocus([{ label: 'AP', coefficient: 0.75 }], 'Đòn Đánh gây thêm sát thương vật lý.').focus, ['ap']);

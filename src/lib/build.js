@@ -51,9 +51,27 @@ function merge(main, total, extra, average, cap) {
     .sort((a, b) => b.pick - a.pick);
 }
 
+/** Tỉ lệ thắng trung bình của các món theo OP.GG, dùng làm mốc khi xếp bậc. */
+function averageWin(list) {
+  const games = list.reduce((n, e) => n + e.play, 0);
+  return games ? list.reduce((n, e) => n + e.win * e.play, 0) / games : undefined;
+}
+
 /** Mọi món hoàn chỉnh có thống kê của tướng: [{ id, pick, win, games, tier, minute? }]. */
 export function itemPool(champ, items) {
   const path = champ.path;
+  if (path && !path.items) {
+    // MetaBot chỉ cho thứ tự lên đồ, còn tỉ lệ từng món lấy từ OP.GG. OP.GG ghi món đã tiến hóa
+    // (Quyền Trượng Đại Thiên Sứ), MetaBot ghi món mua ở cửa hàng: quy về món mua để hai bên khớp nhau.
+    const bought = (id) => (isFinished(items.get(items.get(id)?.special)) ? items.get(id).special : id);
+    const byId = new Map();
+    for (const e of champ.items) {
+      const id = bought(e.ids[0]);
+      if (isFinished(items.get(id)) && !(byId.get(id)?.play >= e.play)) byId.set(id, { ...e, ids: [id] });
+    }
+    const list = [...byId.values()];
+    return merge([], 0, list, averageWin(list), 100);
+  }
   const main = (path?.items ?? []).filter((e) => isFinished(items.get(e.id)));
   return merge(main, path?.games, champ.items.filter((e) => isFinished(items.get(e.ids[0]))),
     path?.win, Math.min(100, ...main.map((e) => e.pick)));
@@ -61,6 +79,10 @@ export function itemPool(champ, items) {
 
 export function bootsOptions(champ) {
   const path = champ.path;
+  if (path && !path.items) {
+    const list = merge([], 0, champ.boots, averageWin(champ.boots), 100);
+    return list.length ? list : [{ id: path.boots.id }];
+  }
   return merge(path ? [path.boots] : [], path?.games, champ.boots, path?.win, path ? 100 - path.boots.pick : 100);
 }
 
@@ -114,11 +136,18 @@ export function suggestBuild(champ, items, { style = null, augment = null, augme
 
   // Bộ đồ có quá ít trận thì kém tin cậy hơn tỉ lệ chọn từng món.
   const opgg = champ.builds.find((b) => b.play >= MIN_BUILD_GAMES && b.ids.filter((id) => isFinished(items.get(id))).length >= 2);
-  const source = champ.path ? { name: 'MetaBot.GG', ids: champ.path.core, games: champ.path.games }
+  const source = champ.path ? { name: 'MetaBot.GG', ids: champ.path.core, games: champ.path.coreGames ?? champ.path.games }
     : opgg ? { name: 'OP.GG', ids: opgg.ids, games: opgg.play } : null;
   for (const a of augments) namedItems(a, items).slice(0, 1).forEach(add);
   if (style) ranked.filter((e) => items.get(e.id).styles.includes(style)).forEach((e) => add(e.id));
-  else if (!augments.length) source?.ids.forEach(add);
+  else if (!augments.length) {
+    source?.ids.forEach(add);
+    // Món thứ 4 rồi món 5–6 của chính những người đã lên bộ cốt lõi đó.
+    for (const list of [champ.path?.fourth, champ.path?.late]) {
+      const next = list?.find((e) => isFinished(items.get(e.id)) && !picked.some((p) => clash(p, e.id)));
+      if (next) add(next.id);
+    }
+  }
   // 4/5 món hợp lõi, món cuối để dành cho món mạnh nhất của tướng nếu chưa có.
   if (focus.length) [...ranked.filter((e) => fits(e.id)).map((e) => e.id), ...extra].forEach((id) => picked.length < 4 && add(id));
   ranked.forEach((e) => add(e.id));
@@ -139,6 +168,8 @@ export function suggestBuild(champ, items, { style = null, augment = null, augme
     derived,
     source: derived ? null : source,
     core: [picked[0], bootsId, picked[1]].filter(Boolean),
+    // Số món đầu trong `order` (tính cả giày) là cốt lõi.
+    coreSize: !derived && champ.path?.coreGames ? 4 : 3,
     rest: picked.slice(2),
     order: [picked[0], bootsId, ...picked.slice(1)].filter(Boolean),
     slots,
