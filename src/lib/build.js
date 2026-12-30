@@ -7,16 +7,11 @@ export const STYLES = [
   ['mr', 'Kháng phép'], ['ls', 'Hút máu'], ['mana', 'Năng lượng'], ['ms', 'Tốc độ di chuyển'],
 ];
 
-// Các món không thể (hoặc không nên) mua cùng nhau.
-const EXCLUSIVE = [
-  [3036, 3033, 6694], // Cung Xanh
-  [3053, 3156, 6673, 3155], // Phao cứu sinh
-  [3078, 3100, 6662], // Kiếm phép
-  [3003, 3004, 3040, 3042, 3119, 3121], // Nước Mắt
-  [3074, 3748, 6698, 6631, 3077], // Tiamat
-  [3135, 3137], // Trượng xuyên
-];
-const clash = (a, b) => a === b || EXCLUSIVE.some((g) => g.includes(a) && g.includes(b));
+/** Game chỉ cho sở hữu 1 món trong mỗi nhóm (Kiếm Phép, Cung Xanh...); nhóm của từng món đọc từ tệp game. */
+const clashIn = (items) => (a, b) => {
+  const groups = items.get(b)?.groups;
+  return a === b || Boolean(groups && items.get(a)?.groups?.some((g) => groups.includes(g)));
+};
 
 const MIN_BUILD_GAMES = 5;
 
@@ -89,11 +84,37 @@ export function bootsOptions(champ) {
 /** Tướng dùng năng lượng (mana); không rõ thì coi như có. */
 const usesMana = (champ) => !champ.info || champ.info.partype === 'Năng Lượng';
 
-/** Món được nhắc tên trực tiếp trong lõi, ví dụ "Nâng Cấp Vô Cực Kiếm". */
-function namedItems(augment, items) {
-  if (!augment) return [];
-  const text = `${augment.name} ${augment.desc.map((s) => s[0]).join('')}`.toLowerCase();
-  return [...items.values()].filter((it) => isFinished(it) && text.includes(it.name.toLowerCase())).map((it) => it.id);
+/** Món hoàn chỉnh mua được ở cửa hàng, không phải phần thưởng của lõi. */
+const isBuyable = (it) => isFinished(it) && !it.reward;
+
+/** Các trang bị được nhắc tên trong đoạn chữ. Tên dài xét trước để "Băng Giáp Vĩnh Cửu" không bị tính là "Băng Giáp". */
+function mentioned(text, items) {
+  let rest = text.toLowerCase();
+  return [...items.values()].map((it) => [it, it.name.trim().toLowerCase()]).sort((a, b) => b[1].length - a[1].length)
+    .filter(([, name]) => {
+      if (!name || !rest.includes(name)) return false;
+      rest = rest.replaceAll(name, '|');
+      return true;
+    }).map(([it]) => it);
+}
+
+/**
+ * Lõi đòi món nào: { needs, reward }.
+ * Lõi nhiệm vụ (Siêu Mãng Xà): needs là mọi món phải có, reward là món nhận được.
+ * Lõi nâng cấp: một món được nhắc tên, hoặc một món ghép từ mảnh được nhắc tên (Nâng Cấp Thủy Kiếm).
+ * better: so sánh hai món, món hợp tướng hơn đứng trước.
+ */
+export function augmentItems(augment, items, better = () => 0) {
+  const desc = augment.desc.map((s) => s[0]).join('');
+  const pick = (list) => list.map((it) => it.id).sort(better);
+  const [, quest, prize] = desc.match(/(?:nhiệm vụ|yêu cầu):(.*?)phần thưởng:(.*)/is) ?? [];
+  const reward = prize && mentioned(prize, items).find((it) => it.reward);
+  if (reward) return { needs: pick(mentioned(quest, items).filter(isBuyable)), reward: reward.id };
+  const named = mentioned(`${augment.name}. ${desc}`, items);
+  const whole = named.filter(isBuyable);
+  if (whole.length) return { needs: pick(whole).slice(0, 1) };
+  const parts = new Set(mentioned(augment.name, items).map((it) => it.id));
+  return { needs: pick([...items.values()].filter((it) => isBuyable(it) && it.from.some((id) => parts.has(id)))).slice(0, 1) };
 }
 
 /**
@@ -101,6 +122,7 @@ function namedItems(augment, items) {
  * trong thống kê của tướng, kèm món tiêu biểu. Ít hơn thì chọn lối chơi cũng không đổi được bộ đồ.
  */
 export function availableStyles(champ, items) {
+  const clash = clashIn(items);
   const pool = itemPool(champ, items).filter((e) => e.games >= 2);
   return STYLES.filter(([id]) => id !== 'mana' || usesMana(champ)).flatMap(([id, label]) => {
     const hits = pool.filter((e) => items.get(e.id).styles.includes(id))
@@ -114,9 +136,15 @@ export function suggestBuild(champ, items, { style = null, augment = null, augme
   const derived = Boolean(style || augments.length);
   const pool = itemPool(champ, items);
   const byId = new Map(pool.map((e) => [e.id, e]));
+  const clash = clashIn(items);
+  // picked: các món cần mua. Lõi nhiệm vụ gộp vài món thành phần thưởng, nên số ô thật sự chiếm là `final()`.
   let picked = [];
+  const quests = [];
+  const used = (id) => quests.some((q) => q.needs.includes(id));
+  const final = () => [...quests.map((q) => q.reward), ...picked.filter((id) => !used(id))];
+  const free = (id) => !picked.includes(id) && !final().some((p) => clash(p, id)) && !picked.some((p) => clash(p, id));
   const add = (id) => {
-    if (picked.length < 5 && isFinished(items.get(id)) && !picked.some((p) => clash(p, id))) picked.push(id);
+    if (final().length < 5 && isBuyable(items.get(id)) && free(id)) picked.push(id);
   };
 
   // Chỉ số mà lõi tăng theo (ví dụ 75% AP) là bắt buộc; chỉ số lõi chỉ nhắc tới thì cộng điểm nhẹ.
@@ -129,8 +157,8 @@ export function suggestBuild(champ, items, { style = null, augment = null, augme
   };
   const ranked = pool.map((e) => ({ ...e, score: e.pick * weight(e.id) })).sort((a, b) => b.score - a.score);
   // Tướng ít khi lên đồ hợp lõi thì lấy thêm món hợp lõi phổ biến trong toàn chế độ.
-  const extra = focus.length && ranked.filter((e) => fits(e.id)).length < 4
-    ? [...items.values()].filter((it) => isFinished(it) && !byId.has(it.id) && fits(it.id) && it.games > 0)
+  const extra = focus.length
+    ? [...items.values()].filter((it) => isBuyable(it) && !byId.has(it.id) && fits(it.id) && it.games > 0)
       .sort((a, b) => fits(b.id) - fits(a.id) || b.games - a.games).map((it) => it.id)
     : [];
 
@@ -138,43 +166,68 @@ export function suggestBuild(champ, items, { style = null, augment = null, augme
   const opgg = champ.builds.find((b) => b.play >= MIN_BUILD_GAMES && b.ids.filter((id) => isFinished(items.get(id))).length >= 2);
   const source = champ.path ? { name: 'MetaBot.GG', ids: champ.path.core, games: champ.path.coreGames ?? champ.path.games }
     : opgg ? { name: 'OP.GG', ids: opgg.ids, games: opgg.play } : null;
-  for (const a of augments) namedItems(a, items).slice(0, 1).forEach(add);
+  // Món tướng hay lên đứng trước; tướng chưa từng lên thì chọn món có chỉ số giống đồ tướng hay lên (đỡ đòn → Găng Tay Băng Giá).
+  const usual = {};
+  for (const e of pool) for (const s of items.get(e.id).styles) usual[s] = (usual[s] ?? 0) + e.pick;
+  const alike = (id) => items.get(id).styles.reduce((n, s) => n + (usual[s] ?? 0), 0) / (items.get(id).styles.length || 1);
+  const better = (a, b) => (byId.get(b)?.pick ?? 0) - (byId.get(a)?.pick ?? 0) || alike(b) - alike(a);
+  const wanted = augments.map((a) => augmentItems(a, items, better));
+  // Nhiệm vụ của lõi cho phép giữ các món vốn không mua chung được, nên không xét nhóm giữa chúng.
+  for (const q of wanted.filter((w) => w.reward)) {
+    if (quests.some((x) => x.reward === q.reward)) continue;
+    quests.push(q);
+    for (const id of q.needs) if (!picked.includes(id)) picked.push(id);
+  }
+  const locked = picked.length;
+  for (const w of wanted) if (!w.reward) w.needs.forEach(add);
   if (style) ranked.filter((e) => items.get(e.id).styles.includes(style)).forEach((e) => add(e.id));
   else if (!augments.length) {
     source?.ids.forEach(add);
     // Món thứ 4 rồi món 5–6 của chính những người đã lên bộ cốt lõi đó.
     for (const list of [champ.path?.fourth, champ.path?.late]) {
-      const next = list?.find((e) => isFinished(items.get(e.id)) && !picked.some((p) => clash(p, e.id)));
+      const next = list?.find((e) => isFinished(items.get(e.id)) && free(e.id));
       if (next) add(next.id);
     }
   }
   // 4/5 món hợp lõi, món cuối để dành cho món mạnh nhất của tướng nếu chưa có.
-  if (focus.length) [...ranked.filter((e) => fits(e.id)).map((e) => e.id), ...extra].forEach((id) => picked.length < 4 && add(id));
+  if (focus.length) [...ranked.filter((e) => fits(e.id)).map((e) => e.id), ...extra].forEach((id) => final().length < 4 && add(id));
   ranked.forEach((e) => add(e.id));
 
   // Từ món thứ ba trở đi xếp theo phút hoàn thành trung bình.
   const minute = (id) => byId.get(id)?.minute ?? 99;
-  picked = [...picked.slice(0, 2), ...picked.slice(2).sort((a, b) => minute(a) - minute(b))];
+  const fixed = Math.max(2, locked);
+  picked = [...picked.slice(0, fixed), ...picked.slice(fixed).sort((a, b) => minute(a) - minute(b))];
+
+  // Phần thưởng đứng ngay sau món cuối cùng mà nhiệm vụ cần; nhiệm vụ không cần món nào thì sau món thứ ba.
+  const order = [...picked];
+  for (const q of quests) {
+    const last = q.needs.length ? Math.max(...q.needs.map((id) => order.indexOf(id))) : Math.min(2, order.length - 1);
+    order.splice(last + 1, 0, q.reward);
+  }
+  const owned = order.filter((id) => !used(id));
 
   const boots = bootsOptions(champ);
   const bootsId = boots[0]?.id ?? null;
   // Ô 4–6: món trong bộ đồ đứng đầu, rồi tới các món thay thế còn mua được ở thời điểm đó.
-  const slots = picked.slice(2).map((id, i) => {
-    const owned = picked.slice(0, i + 2);
-    const others = ranked.filter((e) => e.id !== id && e.games >= 2 && !owned.some((p) => clash(p, e.id)));
-    return { slot: i + 4, options: [byId.get(id) ?? { id }, ...others].slice(0, 4) };
-  });
+  // Món thay thế cũng không được xung đột với các món đứng sau trong bộ đồ.
+  const slots = owned.slice(2).map((id, i) => {
+    const before = owned.slice(0, i + 2);
+    const others = ranked.filter((e) => e.id !== id && e.games >= 2 && !before.includes(e.id)
+      && !owned.some((p) => p !== id && p !== e.id && clash(p, e.id)));
+    return { slot: i + 4, reward: quests.some((q) => q.reward === id), options: [byId.get(id) ?? { id }, ...others].slice(0, 4) };
+  }).filter((s) => !s.reward).map(({ slot, options }) => ({ slot, options }));
   return {
     derived,
     source: derived ? null : source,
-    core: [picked[0], bootsId, picked[1]].filter(Boolean),
+    quests,
+    core: [order[0], bootsId, order[1]].filter(Boolean),
     // Số món đầu trong `order` (tính cả giày) là cốt lõi.
-    coreSize: !derived && champ.path?.coreGames ? 4 : 3,
-    rest: picked.slice(2),
-    order: [picked[0], bootsId, ...picked.slice(1)].filter(Boolean),
+    coreSize: locked ? locked + quests.length + 1 : !derived && champ.path?.coreGames ? 4 : 3,
+    rest: order.slice(2),
+    order: [order[0], bootsId, ...order.slice(1)].filter(Boolean),
     slots,
     boots: boots.filter((e, i) => i === 0 || e.games >= 2),
-    elixirs: elixirs(picked, items),
+    elixirs: elixirs(owned, items),
     starters: rankStarters(champ.starters ?? [], items, style ? [style] : focus.length ? focus : [...new Set(augments.flatMap((a) => a.styles))]),
   };
 }

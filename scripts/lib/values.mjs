@@ -25,7 +25,7 @@ export function hashName(name) {
 /** Bỏ sai số dấu phẩy động (0,10000000149) và hệ số làm tròn của Riot (75 × 0,667 = 50,02). */
 const trim = (n) => {
   const whole = Math.round(n);
-  return Math.abs(n) >= 10 && Math.abs(n - whole) / Math.abs(n) < 0.001 ? whole : Number(n.toPrecision(4));
+  return whole && Math.abs(n - whole) / Math.abs(n) < 0.001 ? whole : Number(n.toPrecision(4));
 };
 export const viNumber = (n) => String(trim(n)).replace('.', ',');
 
@@ -122,7 +122,7 @@ function evaluate(spell, name, depth = 0) {
 }
 
 function dataValue(spell, name) {
-  const entry = (spell.DataValues ?? []).find((v) => [name.toLowerCase(), hashName(name)].includes(v.name.toLowerCase()));
+  const entry = (spell.DataValues ?? []).find((v) => [name.toLowerCase(), hashName(name)].includes(v.name.toLowerCase()) || hashName(v.name) === name);
   return entry ? entry.values?.[1] ?? entry.values?.[0] ?? 0 : null;
 }
 

@@ -39,3 +39,16 @@ test('mô tả lõi: điền số, bỏ bộ đếm, thiếu số thì dùng câ
   assert.equal(describe(3), 'Hồi Máu.<br>Bằng 75 (tướng đánh xa: 50).');
   assert.equal(describe(99), null);
 });
+
+test('trang bị: thay số 0 của Data Dragon bằng số thật trong tệp game', async () => {
+  const { itemDescriber } = await import('../scripts/lib/items.mjs');
+  const describe = itemDescriber({
+    a: { itemID: 7, mDataValues: [{ mName: 'Cooldown', mValue: 30 }, { mName: 'ASMelee', mValue: 50 }, { mName: 'ASRanged', mValue: 25 }],
+      mItemCalculations: { Dmg: { mFormulaParts: [number(20), part('StatByCoefficient', { mCoefficient: 0.1 })] } } },
+  }, {
+    item_7_tooltip: '<passive>Nổ</passive> {{ CD }}<br>Gây <magicDamage>@Dmg@ sát thương</magicDamage> trong @Time@ giây.<br>Nhận @AS@% Tốc Độ Đánh.', cd: '(@Cooldown@ giây)',
+  });
+  assert.equal(describe(7, '<stats><attention>0%</attention> Chí Mạng</stats><br><passive>Nổ</passive> (0 giây)<br>Gây <magicDamage>0 sát thương</magicDamage> trong 3 giây.<br>Nhận 0% Tốc Độ Đánh.'),
+    '<stats></stats><br><passive>Nổ</passive> (30 giây)<br>Gây <magicDamage>20 <scaleap>(+10% AP)</scaleap> sát thương</magicDamage> trong 3 giây.<br>Nhận 50% (tướng đánh xa: 25%) Tốc Độ Đánh.');
+  assert.equal(describe(8, 'Gây 0 sát thương'), 'Gây 0 sát thương');
+});

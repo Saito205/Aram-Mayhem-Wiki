@@ -122,7 +122,7 @@ function AugmentCard({ entry }) {
 }
 
 /** Thứ tự lên đồ vẽ như cây cầu: mỗi món là một trụ, coreSize món đầu là cốt lõi. */
-function Bridge({ order, coreSize }) {
+function Bridge({ order, coreSize, quests }) {
   const { itemById } = useWiki();
   return (
     <div className="bridge">
@@ -132,7 +132,7 @@ function Bridge({ order, coreSize }) {
             <small className="step">{String(i + 1).padStart(2, '0')}</small>
             <ItemIcon id={id} size={56} />
             <span className="name">{itemById.get(id).name}</span>
-            <Gold value={itemById.get(id).price} />
+            {quests.some((q) => q.reward === id) ? <span className="prize">Phần thưởng</span> : <Gold value={itemById.get(id).price} />}
           </li>
         ))}
       </ol>
@@ -146,6 +146,7 @@ function BuildPanels({ champ, data, build, url, style }) {
   const styleLabel = STYLES.find(([id]) => id === style)?.[1];
   const suggested = useMemo(() => rankAugments(data.augments, augmentById, style), [data, augmentById, style]);
   const byRarity = RARITIES.map(([r, label]) => [r, label, suggested.filter((a) => augmentById.get(a.id).rarity === r).slice(0, 3)]);
+  const isPrize = (id) => build.quests.some((q) => q.reward === id);
   const note = build.derived
     ? 'Gợi ý tự suy ra từ chỉ số trang bị và lựa chọn của bạn, không phải thống kê.'
     : build.source
@@ -184,9 +185,16 @@ function BuildPanels({ champ, data, build, url, style }) {
           <>
             <div className="bridge-head">
               <p className="muted">{note}</p>
-              <span className="total"><small>Tổng</small><Gold value={build.order.reduce((n, id) => n + itemById.get(id).price, 0)} /></span>
+              <span className="total"><small>Tổng</small><Gold value={build.order.reduce((n, id) => n + (isPrize(id) ? 0 : itemById.get(id).price), 0)} /></span>
             </div>
-            <Bridge order={build.order} coreSize={build.coreSize} />
+            {build.quests.map((q) => (
+              <p key={q.reward} className="note">
+                {q.needs.length
+                  ? `Nhiệm vụ của lõi: có đủ ${q.needs.map((id) => itemById.get(id).name).join(', ')} thì nhận ${itemById.get(q.reward).name}, các món đó gộp lại còn một ô.`
+                  : `${itemById.get(q.reward).name} là phần thưởng nhiệm vụ của lõi, không phải mua.`}
+              </p>
+            ))}
+            <Bridge order={build.order} coreSize={build.coreSize} quests={build.quests} />
           </>
         ) : <Empty />}
       </Panel>
@@ -220,7 +228,7 @@ function BuildPanels({ champ, data, build, url, style }) {
         {build.order.length ? (
           <ol className="path">
             {buildPath(build.order, itemById).map((s, i) => (
-              <li key={i}><ItemIcon id={s.id} size={s.done ? 48 : 40} highlight={s.done} />{s.done && <Gold value={itemById.get(s.id).price} />}</li>
+              <li key={i}><ItemIcon id={s.id} size={s.done ? 48 : 40} highlight={s.done} />{s.done && (isPrize(s.id) ? <span className="prize">Phần thưởng</span> : <Gold value={itemById.get(s.id).price} />)}</li>
             ))}
           </ol>
         ) : <Empty />}

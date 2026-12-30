@@ -54,7 +54,22 @@ export function augmentFocus(scaling, text) {
   const clean = text.replace(/dưới \d+% máu|(?:theo|lên tới \d+%|giảm) máu tối đa|máu tối đa của (?:mục tiêu|kẻ địch|tướng địch|họ)/gi, '');
   const gains = Object.keys(GAINS).filter((s) => GAINS[s].test(clean));
   const styles = gains.length <= 3 ? gains : []; // nhắc quá nhiều chỉ số thì là lõi chung chung
-  return { focus: scalingFocus(scaling), styles };
+  const focus = scalingFocus(scaling);
+  return { focus: focus.length ? focus : convertedFocus(text), styles };
+}
+
+const STATS = [
+  ['ap', 'Sức Mạnh Phép Thuật'], ['ad', 'Sức Mạnh Công Kích'], ['onhit', 'Tốc Độ Đánh'], ['crit', '(?:Tỉ Lệ|Sát Thương) Chí Mạng'],
+  ['cdr', 'Điểm Hồi Kỹ Năng'], ['lethality', 'Sát Lực'], ['mana', 'Năng Lượng'], ['hp', 'Máu (?:Cộng Thêm|Tối Đa)'],
+];
+
+/** Lõi đổi chỉ số này thành chỉ số kia, hoặc mạnh theo một chỉ số, mà chỉ nói bằng lời chứ không có công thức. */
+function convertedFocus(text) {
+  const has = (re) => STATS.filter(([, name]) => new RegExp(re.replace('X', name), 'i').test(text)).map(([s]) => s);
+  // "X của bạn được chuyển đổi thành Y", "Chuyển hóa X Cộng Thêm thành Y": đồ cho X hay Y đều có ích.
+  const from = [...has('X(?: từ các trang bị)?(?: của bạn)? được chuyển đổi thành'), ...has('chuyển (?:đổi|hóa)(?: tất cả)? X(?: cộng thêm)?(?: của bạn)? thành')];
+  if (from.length) return [...new Set([...from, ...has('(?:chuyển đổi|chuyển hóa)[^.]*? thành X')])];
+  return [...new Set([...has('được tăng thêm \\d+% với mỗi \\d+ X'), ...has('tăng theo X của bạn')])];
 }
 
 function scalingFocus(scaling) {

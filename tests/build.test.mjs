@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { availableStyles, bootsOptions, buildPath, fullSkillOrder, itemTier, suggestBuild, rankStarters, rankAugments } from '../src/lib/build.js';
+import { augmentItems, availableStyles, bootsOptions, buildPath, fullSkillOrder, itemTier, suggestBuild, rankStarters, rankAugments } from '../src/lib/build.js';
 
 const item = (id, name, styles, extra = {}) => [id, { id, name, styles, price: 3000, from: [], into: [], tags: [], ...extra }];
 const items = new Map([
   item(1, 'Kiếm Một', ['crit'], { from: [10, 10] }), item(2, 'Kiếm Hai', ['crit']), item(3, 'Trượng Ba', ['ap']),
   item(4, 'Trượng Bốn', ['ap']), item(9, 'Giày', [], { tags: ['Boots'], price: 1000 }),
-  item(10, 'Mảnh', [], { price: 400, into: [1] }), item(3036, 'Dominik', ['crit']), item(3033, 'Lời Nhắc', ['crit']),
+  item(10, 'Mảnh', [], { price: 400, into: [1] }), item(3036, 'Dominik', ['crit'], { groups: ['LastWhisper'] }),
+  item(3033, 'Lời Nhắc', ['crit'], { groups: ['LastWhisper'] }),
 ]);
 const one = (id, pick) => ({ ids: [id], pick, play: 5, win: 50 });
 const champ = {
@@ -151,4 +152,66 @@ test('bậc lõi đổi theo phong cách: lõi tăng theo chỉ số đó đư�
   const r = rankAugments(list, byId, 'ap');
   assert.deepEqual(r.map((a) => [a.id, a.tier]), [[3, 1], [2, 1], [1, 2], [4, 4]]);
   assert.equal(rankAugments(list, byId, null), list);
+});
+
+const hydra = (id, name, extra = {}) => item(id, name, ['ad'], { groups: ['Cleave'], ...extra });
+const quest = {
+  name: 'Siêu Mãng Xà', styles: [], focus: [],
+  desc: [['Nhận 1 Rìu Tiamat.\nNHIỆM VỤ: Nhận Rìu Mãng Xà, Mãng Xà Kích và Rìu Đại Mãng Xà.\nPHẦN THƯỞNG: Nhận Siêu Mãng Xà.', '']],
+};
+const hydras = new Map([...items, hydra(20, 'Mãng Xà Kích'), hydra(21, 'Rìu Mãng Xà'), hydra(22, 'Rìu Đại Mãng Xà'),
+  hydra(23, 'Siêu Mãng Xà', { reward: true })]);
+
+test('lõi nhiệm vụ: đủ mọi món cần có rồi tới phần thưởng, bộ đồ cuối vẫn 5 món', () => {
+  const b = suggestBuild(champ, hydras, { augment: quest });
+  assert.deepEqual(new Set([b.order[0], b.order[2], b.order[3]]), new Set([20, 21, 22]));
+  assert.equal(b.order[4], 23);
+  assert.equal(b.coreSize, 5);
+  // Ba món gộp thành một ô: phần thưởng + 4 món khác + giày.
+  assert.deepEqual(b.order.slice(5), [1, 2, 3036, 3]);
+  assert.ok(b.slots.every((s) => s.options.every((o) => ![20, 21, 22, 23].includes(o.id))));
+});
+
+test('phần thưởng nhiệm vụ không cần món nào thì không đứng đầu bộ đồ', () => {
+  const spade = new Map([...items, item(30, 'Xẻng Vàng', ['ad'], { reward: true })]);
+  const augment = { name: 'URF', styles: [], focus: [], desc: [['NHIỆM VỤ: Hạ gục 18 lần. PHẦN THƯỞNG: Xẻng Vàng', '']] };
+  const b = suggestBuild(champ, spade, { augment });
+  assert.deepEqual(b.order, [1, 9, 2, 3036, 30, 3]);
+  assert.ok(!suggestBuild(champ, spade, { style: 'ad' }).order.includes(30));
+});
+
+test('lõi nâng cấp mảnh ghép thì gợi ý món ghép từ mảnh đó; hai món cùng nhóm thì chọn món hợp tướng hơn', () => {
+  assert.deepEqual(augmentItems({ name: 'Nâng Cấp Mảnh', desc: [] }, items), { needs: [1] });
+  const b = suggestBuild(champ, items, { augment: { name: 'x', styles: [], desc: [['Lời Nhắc và Dominik mạnh hơn', '']] } });
+  assert.equal(b.order[0], 3036);
+  assert.ok(!b.order.includes(3033));
+});
+
+test('tên món dài không bị nhận nhầm thành món tên ngắn', () => {
+  const m = new Map([item(1, 'Băng Giáp', []), item(2, 'Băng Giáp Vĩnh Cửu', [])]);
+  assert.deepEqual(augmentItems({ name: 'Nâng Cấp Băng Giáp Vĩnh Cửu', desc: [] }, m), { needs: [2] });
+});
+
+test('món thay thế không xung đột với món đứng sau trong bộ đồ', () => {
+  const m = new Map([...items, item(5, 'Phép Một', ['ap'], { groups: ['Sheen'] }), item(6, 'Phép Hai', ['ap'], { groups: ['Sheen'] })]);
+  const c = { ...champ, builds: [], items: [one(1, 70), one(2, 60), one(3, 50), one(5, 40), one(6, 35), one(4, 30)] };
+  const b = suggestBuild(c, m);
+  assert.deepEqual(b.order, [1, 9, 2, 3, 5, 4]);
+  assert.ok(!b.slots[0].options.some((o) => o.id === 6));
+  assert.ok(b.slots[1].options.some((o) => o.id === 6));
+});
+
+test('tướng chưa từng lên món nào của lõi thì chọn món giống đồ tướng hay lên', () => {
+  const m = new Map([...items, item(40, 'Thủy Kiếm', [], { price: 900, into: [41, 42] }),
+    item(41, 'Phép Đỡ Đòn', ['hp'], { from: [40] }), item(42, 'Phép Trượng', ['ap'], { from: [40] })]);
+  const augment = { name: 'Nâng Cấp Thủy Kiếm', desc: [], styles: [] };
+  assert.equal(suggestBuild({ ...champ, items: [one(3, 60), one(4, 50)] }, m, { augment }).order[0], 42);
+});
+
+test('món hợp lõi bị trùng nhóm thì lấy thêm món hợp lõi trong toàn chế độ', () => {
+  const ap = (id, extra) => item(id, `AP ${id}`, ['ap'], extra);
+  const m = new Map([...items, ap(51, { groups: ['Pen'] }), ap(52, { groups: ['Pen'] }), ap(53, { games: 9 }), ap(54, { games: 8 })]);
+  const c = { ...champ, items: [one(3, 60), one(4, 50), one(51, 40), one(52, 30), one(1, 90)] };
+  const b = suggestBuild(c, m, { augment: { name: 'x', desc: [], styles: ['ap'], focus: ['ap'] } });
+  assert.deepEqual(b.order.filter((id) => m.get(id).styles.includes('ap')), [3, 4, 51, 53]);
 });

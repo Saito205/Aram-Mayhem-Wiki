@@ -9,7 +9,9 @@ import { flightText, parseAugments, parseChampionList, parseItems, parsePatch, p
 import { metabotUrl, parseBuildPath } from './lib/metabot.mjs';
 import { plain, richText } from './lib/text.mjs';
 import { augmentDescriber } from './lib/values.mjs';
+import { itemDescriber } from './lib/items.mjs';
 import { activeAugmentIds, isCurrent } from './lib/pool.mjs';
+import { assignGroups, exclusiveGroups } from './lib/groups.mjs';
 import { augmentFocus, itemStyles } from './lib/styles.mjs';
 
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'data');
@@ -17,6 +19,7 @@ const OPGG = 'https://op.gg/vi/lol/modes/aram-mayhem';
 const DDRAGON = 'https://ddragon.leagueoflegends.com';
 const CDRAGON = 'https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global';
 const MODE_DATA = 'https://raw.communitydragon.org/latest/game/maps/modespecificdata/kiwi.bin.json';
+const GAME_ITEMS = 'https://raw.communitydragon.org/latest/game/items.cdtb.bin.json';
 const GAME_TEXT = 'https://raw.communitydragon.org/latest/game/vi_vn/data/menu/en_us/lol.stringtable.json';
 const CONCURRENCY = 3;
 const DELAY_MS = 150;
@@ -86,17 +89,29 @@ async function main() {
   const ranking = parseChampionList(home);
   let activeIds = null;
   let describe = Object.assign(() => null, { scaling: () => [] });
+  // Tệp chữ của game khá lớn nên cho thêm thời gian; tệp trang bị cũng vậy.
+  const strings = getJson(GAME_TEXT, { timeout: 180_000 }).then((t) => t.entries);
+  const gameItems = getJson(GAME_ITEMS, { timeout: 180_000 });
+  const describeItem = await Promise.all([gameItems, strings]).then(([data, text]) => itemDescriber(data, text)).catch((err) => {
+    console.warn(`Không đọc được số liệu trang bị của game (${err.message}). Vài món sẽ hiện số 0.`);
+    return (id, desc) => desc;
+  });
   try {
     const modeData = await getJson(MODE_DATA);
     activeIds = activeAugmentIds(modeData);
-    // Tệp chữ của game khá lớn nên cho thêm thời gian.
-    describe = await getJson(GAME_TEXT, { timeout: 180_000 }).then((t) => augmentDescriber(modeData, t.entries)).catch((err) => {
+    describe = await strings.then((text) => augmentDescriber(modeData, text)).catch((err) => {
       console.warn(`Không đọc được tệp chữ của game (${err.message}). Mô tả lõi lấy tạm từ OP.GG, sẽ thiếu vài con số.`);
       return Object.assign(() => null, { scaling: () => [] });
     });
   } catch (err) {
     console.warn(`Không đọc được dữ liệu lõi của Riot (${err.message}). Có thể còn sót lõi của bản cũ và thiếu vài con số.`);
   }
+  // Không đọc được tệp trang bị thì dùng lại luật của lần cập nhật trước.
+  const groups = await gameItems.then(exclusiveGroups).catch(async (err) => {
+    console.warn(`Không đọc được luật mua trang bị của game (${err.message}). Dùng luật của lần cập nhật trước.`);
+    const old = JSON.parse(await fs.readFile(path.join(OUT, 'items.json'), 'utf8').catch(() => '[]'));
+    return new Map(old.filter((i) => i.groups).map((i) => [i.id, i.groups]));
+  });
   const listed = parseAugments(home);
   const augmentList = listed.filter((a) => isCurrent(a, activeIds));
   console.log(`Giữ ${augmentList.length} lõi của bản hiện tại, bỏ ${listed.length - augmentList.length} lõi cũ hoặc đang tắt.`);
@@ -153,17 +168,20 @@ async function main() {
     for (const e of guide) if (!used.has(e.id)) used.set(e.id, []);
     for (const e of [...d.items, ...d.boots]) used.get(e.ids[0]).push({ id, pick: e.pick, play: e.play, win: e.win });
   }
+  // Món lớn không có công thức ghép (Siêu Mãng Xà, Xẻng Vàng...) chỉ nhận được từ phần thưởng của lõi.
+  const isReward = (it) => it.gold.total >= 1600 && !it.from?.length && !it.specialRecipe && !it.tags?.includes('Boots');
   const isClassic = (id) => id >= 770000 && id < 780000; // trang bị của chế độ Cổ điển
   const items = new Map();
   const addItem = (id) => {
     const it = rawItems[id];
     if (!it || items.has(id)) return;
-    const desc = richText(it.description);
+    const desc = richText(describeItem(id, it.description));
     const champions = (used.get(id) ?? []).filter((c) => c.play >= 2).sort((x, y) => y.pick - x.pick || y.play - x.play);
     items.set(id, {
       id, name: it.name, desc, price: it.gold.total, sell: it.gold.sell,
       from: (it.from ?? []).map(Number), into: (it.into ?? []).map(Number),
       ...(it.specialRecipe ? { special: it.specialRecipe } : {}),
+      ...(isReward(it) ? { reward: true } : {}),
       tags: it.tags ?? [], styles: itemStyles(it.tags ?? [], plain(desc)),
       games: (used.get(id) ?? []).reduce((n, c) => n + c.play, 0),
       champions: champions.slice(0, 15),
@@ -185,6 +203,7 @@ async function main() {
     grew = items.size > before;
   }
   for (const it of items.values()) it.into = it.into.filter((id) => items.has(id));
+  assignGroups([...items.values()], groups);
 
   // --- Danh sách tướng ---
   const champions = ranking.map((c) => {

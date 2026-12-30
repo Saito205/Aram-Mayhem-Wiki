@@ -102,3 +102,28 @@ test('lõi cần lên đồ gì', async () => {
   const r = augmentFocus([], 'Nhận 20–80 Sức Mạnh Phép Thuật. Gây 3% Máu tối đa của mục tiêu.');
   assert.deepEqual(r, { focus: [], styles: ['ap'] });
 });
+
+test('luật chỉ mua 1 món trong nhóm lấy từ tệp game', async () => {
+  const { assignGroups, exclusiveGroups } = await import('../scripts/lib/groups.mjs');
+  const data = {
+    'Items/ItemGroups/Sheen': { __type: 'ItemGroup', mMaxGroupOwnable: 1 }, '{lone}': { __type: 'ItemGroup', mMaxGroupOwnable: 1 },
+    '{three}': { __type: 'ItemGroup', mMaxGroupOwnable: 3 }, '{free}': { __type: 'ItemGroup' },
+    ...Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`Items/${i + 1}`, { itemID: i + 1, mItemGroups: ['Items/ItemGroups/Sheen', '{three}', '{free}', ...(i ? [] : ['{lone}'])] }])),
+  };
+  const items = [{ id: 1 }, { id: 2 }, { id: 99 }];
+  assignGroups(items, exclusiveGroups(data));
+  assert.deepEqual(items, [{ id: 1, groups: ['Sheen'] }, { id: 2, groups: ['Sheen'] }, { id: 99 }]);
+  assert.throws(() => exclusiveGroups({}), /chỉ có 0 món/);
+});
+
+test('lõi chuyển đổi chỉ số bằng lời thì đồ cho cả hai chỉ số đều hợp', async () => {
+  const { augmentFocus } = await import('../scripts/lib/styles.mjs');
+  const focus = (text) => augmentFocus([], text).focus;
+  assert.deepEqual(focus('chuyển đổi tất cả Tốc Độ Đánh của bạn thành Điểm Hồi Kỹ Năng.'), ['onhit', 'cdr']);
+  assert.deepEqual(focus('Máu Cộng Thêm được chuyển đổi thành Sát Lực. (100 Máu thành 5 Sát Lực)'), ['hp', 'lethality']);
+  assert.deepEqual(focus('Năng Lượng từ các trang bị của bạn được chuyển đổi thành Sức Mạnh Phép Thuật.'), ['mana', 'ap']);
+  assert.deepEqual(focus('Chuyển hóa Sức Mạnh Công Kích Cộng Thêm thành Sức Mạnh Phép Thuật.'), ['ad', 'ap']);
+  assert.deepEqual(focus('Sát thương của [Kỹ Năng] được tăng thêm 75% với mỗi 100 Điểm Hồi Kỹ Năng, nhưng không'), ['cdr']);
+  assert.deepEqual(focus('Thiêu Đốt cộng dồn, tăng theo Máu Tối Đa của bạn.'), ['hp']);
+  assert.deepEqual(focus('Nhận 60% Tốc Độ Đánh.'), []);
+});

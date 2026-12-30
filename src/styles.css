@@ -227,10 +227,11 @@ footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 16p
 
 /* Cây cầu lên đồ */
 .bridge-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.bridge-panel .note { margin-bottom: 14px; }
 .total { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 12px; background: #ffc8571a; border: 1px solid #ffc85780; white-space: nowrap; }
 .total small { font-size: .7rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
 .total .gold { font: 700 1.1rem var(--mono); }
-.bridge { overflow-x: auto; padding: 4px 2px 0; }
+.bridge { display: grid; overflow-x: auto; padding: 4px 2px 0; }
 .bridge ol { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(112px, 1fr); gap: 20px; padding: 0 12px 34px; min-width: max-content; }
 .bridge ol::after { content: ""; position: absolute; left: 0; right: 0; bottom: 14px; height: 6px; border-radius: 3px; background: var(--prism); box-shadow: 0 0 16px #ff3da599; }
 .bridge li {
@@ -244,6 +245,7 @@ footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 16p
 .bridge .item-icon img { border-radius: 10px; border: 1.5px solid #ffc857b3; }
 .bridge .name { font-size: .78rem; font-weight: 600; line-height: 1.25; max-width: 120px; }
 .bridge .gold { font: 700 .78rem var(--mono); }
+.prize { font-size: .72rem; font-weight: 700; color: var(--lime); }
 .bridge-legend { display: grid; grid-template-columns: 1fr 1fr; padding: 4px 12px 0; font-size: .72rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .bridge-legend .core-label { color: var(--lime); }
 
